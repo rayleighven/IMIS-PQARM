@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ page_title }} - Office Records{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-2">
+  <div class="col-12 col-lg-8">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+        <h2 class="h5 fw-bold mb-0">{{ page_title }}</h2>
+        {% if object and object.reference_number %}
+          <span class="badge bg-secondary">{{ object.reference_number }}</span>
+        {% endif %}
+      </div>
+      <div class="card-body p-4">
+        {% if form.errors %}
+          <div class="alert alert-danger py-2 small" role="alert">
+            Please resolve the validation errors indicated below.
+          </div>
+        {% endif %}
+
+        <form method="post" enctype="multipart/form-data">
+          {% csrf_token %}
+
+          <div class="mb-3">
+            <label for="id_title" class="form-label small fw-semibold">Document Title / Subject <span class="text-danger">*</span></label>
+            {{ form.title }}
+            {% if form.title.errors %}<div class="text-danger small mt-1">{{ form.title.errors.0 }}</div>{% endif %}
+          </div>
+
+          <div class="row mb-3">
+            <div class="col-12 col-sm-6">
+              <label for="id_doc_type" class="form-label small fw-semibold">Document Type <span class="text-danger">*</span></label>
+              {{ form.doc_type }}
+              {% if form.doc_type.errors %}<div class="text-danger small mt-1">{{ form.doc_type.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="id_date_received_sent" class="form-label small fw-semibold">Date Registered <span class="text-danger">*</span></label>
+              {{ form.date_received_sent }}
+              {% if form.date_received_sent.errors %}<div class="text-danger small mt-1">{{ form.date_received_sent.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+
+          {% if form.status %}
+            <div class="row mb-3">
+              <div class="col-12 col-sm-6">
+                <label for="id_status" class="form-label small fw-semibold">Status <span class="text-danger">*</span></label>
+                {{ form.status }}
+                {% if form.status.errors %}<div class="text-danger small mt-1">{{ form.status.errors.0 }}</div>{% endif %}
+              </div>
+            </div>
+          {% endif %}
+
+          {% if form.attachment %}
+            <div class="upload-panel mb-4">
+              <label for="id_attachment" class="form-label small fw-semibold">Attachment File (Optional)</label>
+              {{ form.attachment }}
+              {% if form.attachment.errors %}<div class="text-danger small mt-1">{{ form.attachment.errors.0 }}</div>{% endif %}
+              <div class="upload-note small mt-2">
+                Accepted formats: PDF, DOC, DOCX, XLS, XLSX, CSV, TXT, JPG, PNG, GIF
+                &middot; Maximum 10 MB per file.
+              </div>
+            </div>
+          {% endif %}
+
+          <div class="mb-4">
+            <label for="id_remarks" class="form-label small fw-semibold">Description / Remarks</label>
+            {{ form.remarks }}
+            {% if form.remarks.errors %}<div class="text-danger small mt-1">{{ form.remarks.errors.0 }}</div>{% endif %}
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+            <a href="{% if object %}{% url 'documents:document_detail' object.pk %}{% else %}{% url 'documents:document_list' %}{% endif %}" class="btn btn-outline-secondary btn-sm px-3">
+              Cancel
+            </a>
+            <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold">
+              {{ button_label }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

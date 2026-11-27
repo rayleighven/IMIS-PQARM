@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+
+{% block title %}Sign In - Office Document Records Management System{% endblock %}
+
+{% block content %}
+<div class="auth-shell py-2 py-md-4">
+  <div class="card border-0 shadow-sm auth-card">
+    <div class="card-body p-4 p-md-5">
+      <div class="text-center mb-4">
+        <div class="auth-mark mb-3" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+            <path d="M6 3.5h7.5L18 8v12.5H6z"></path>
+            <path d="M13.5 3.5V8H18"></path>
+            <path d="M9 12h6M9 15.5h6"></path>
+          </svg>
+        </div>
+        <h1 class="h4 fw-bold mb-1">Sign In</h1>
+        <p class="text-muted small mb-0">Access office document records with your account</p>
+      </div>
+
+      {% if form.errors %}
+        <div class="alert alert-danger py-2 small" role="alert">
+          Invalid username or password. Please try again.
+        </div>
+      {% endif %}
+
+      <form method="post" action="{% url 'accounts:login' %}">
+        {% csrf_token %}
+        {% if next %}
+          {# Only pass the next param if it is a safe relative path #}
+          {% if next|slice:":1" == "/" %}
+            <input type="hidden" name="next" value="{{ next|escape }}">
+          {% endif %}
+        {% endif %}
+
+        <div class="mb-3">
+          <label for="id_username" class="form-label small fw-semibold">Username</label>
+          <input type="text" name="username" class="form-control" id="id_username" required autofocus autocomplete="username">
+        </div>
+        <div class="mb-3">
+          <label for="id_password" class="form-label small fw-semibold">Password</label>
+          <input type="password" name="password" class="form-control" id="id_password" required autocomplete="current-password">
+        </div>
+
+        <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">Sign In</button>
+      </form>
+
+      <div class="mt-4 pt-3 border-top text-center small text-muted">
+        <p class="mb-2">
+          <a href="{% url 'accounts:privacy_notice' %}" class="text-decoration-none">View Privacy Compliance Notice</a>
+        </p>
+        <p class="text-secondary mb-0" style="font-size: 0.8rem;">
+          Accounts lock for 15 minutes after 5 consecutive failed sign-in attempts.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

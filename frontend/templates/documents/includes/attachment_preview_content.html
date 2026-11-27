@@ -1,0 +1,143 @@
+{% if attachment.is_docx %}
+  {% if docx_error %}
+    <div class="card border-0 shadow-sm p-4 text-center bg-white">
+      <div class="fs-1 mb-2">📄</div>
+      <h2 class="h5 fw-bold">Preview unavailable</h2>
+      <p class="text-muted mb-3">{{ docx_error }}</p>
+      <div class="d-flex justify-content-center gap-2">
+        <a href="{% url 'documents:document_attachment_download' attachment.pk %}" class="btn btn-primary btn-sm">
+          ⬇️ Download Document
+        </a>
+        {% if not is_embed %}
+          <a href="{% url 'documents:document_detail' document.pk %}" class="btn btn-outline-secondary btn-sm">
+            Back to Document
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  {% elif docx_html %}
+    <div class="docx-preview" id="docxPreviewContent">
+      {{ docx_html|safe }}
+    </div>
+  {% else %}
+    <div class="card border-0 shadow-sm p-4 text-center bg-white">
+      <div class="fs-1 mb-2">📄</div>
+      <h2 class="h5 fw-bold">This document is empty</h2>
+      <p class="text-muted mb-0">The Word file does not contain any readable text or content.</p>
+    </div>
+  {% endif %}
+{% elif attachment.is_image %}
+  <div class="card border shadow-sm p-3 text-center bg-dark-subtle rounded">
+    <img id="attachmentFileImg"
+         src="{% url 'documents:document_attachment_content' attachment.pk %}"
+         class="img-fluid rounded shadow-sm mx-auto"
+         style="max-height: 82vh; object-fit: contain;"
+         alt="{{ attachment.original_name }}">
+  </div>
+{% elif attachment.is_pdf %}
+  <div class="card border shadow-sm p-0 bg-white" style="overflow: hidden; border-radius: 8px;">
+    <embed id="attachmentFileEmbed"
+           src="{% url 'documents:document_attachment_content' attachment.pk %}"
+           type="application/pdf"
+           style="width: 100%; height: 82vh; border: none;"
+           title="{{ attachment.original_name }}">
+  </div>
+  <p class="text-center text-muted small mt-2 mb-0 no-print">
+    PDF not showing?
+    <a href="{% url 'documents:document_attachment_content' attachment.pk %}" target="_blank" rel="noopener">
+      Open it in a new tab
+    </a>.
+  </p>
+{% elif attachment.is_txt %}
+  <div class="card border shadow-sm p-3" style="background: #f8f9fa;">
+    <div class="card-body p-4">
+      <h5 class="card-title">{{ attachment.original_name }}</h5>
+      <p class="card-text">
+        <pre id="txtPreviewContent" style="white-space: pre-wrap; white-space: pre; max-height: 600px; overflow: auto; background: #fff; padding: 1rem;">
+          {% with content=attachment.file|safe %}
+            {% if content %}
+              {{ content }}
+            {% else %}
+              *(empty file)*
+            {% endif %}
+          {% endwith %}
+        </pre>
+      </p>
+      <div class="d-flex justify-content-center gap-2 mt-3">
+        <a href="{% url 'documents:document_attachment_download' attachment.pk %}" class="btn btn-primary btn-sm">
+          ⬇️ Download
+        </a>
+        {% if not is_embed %}
+          <a href="{% url 'documents:document_detail' document.pk %}" class="btn btn-outline-secondary btn-sm">
+            Back to Document
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% elif attachment.is_csv %}
+  <div class="card border shadow-sm p-3" style="background: #f8f9fa;">
+    <div class="card-body p-4">
+      <h5 class="card-title">{{ attachment.original_name }}</h5>
+      <p class="card-text">
+        <pre id="csvPreviewContent" style="white-space: pre-wrap; white-space: pre; max-height: 600px; overflow: auto; background: #fff; padding: 1rem;">
+          {% with content=attachment.file|safe %}
+            {% if content %}
+              {{ content }}
+            {% else %}
+              *(empty file)*
+            {% endif %}
+          {% endwith %}
+        </pre>
+      </p>
+      <div class="d-flex justify-content-center gap-2 mt-3">
+        <a href="{% url 'documents:document_attachment_download' attachment.pk %}" class="btn btn-primary btn-sm">
+          ⬇️ Download
+        </a>
+        {% if not is_embed %}
+          <a href="{% url 'documents:document_detail' document.pk %}" class="btn btn-outline-secondary btn-sm">
+            Back to Document
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% elif attachment.is_doc %}
+  <div class="card border-0 shadow-sm p-4 text-center bg-white">
+    <div class="fs-1 mb-2">📄</div>
+    <h2 class="h5 fw-bold">Word 97-2003 Document</h2>
+    <p class="text-muted mb-3">
+      Preview not available for .doc files (Word 97-2003 format).<br>
+      These older format files require Microsoft Word or a compatible converter to view.
+    </p>
+    <div class="d-flex justify-content-center gap-2">
+      <a href="{% url 'documents:document_attachment_download' attachment.pk %}" class="btn btn-primary btn-sm">
+        ⬇️ Download Document
+      </a>
+      {% if not is_embed %}
+        <a href="{% url 'documents:document_detail' document.pk %}" class="btn btn-outline-secondary btn-sm">
+          Back to Document
+        </a>
+      {% endif %}
+    </div>
+  </div>
+{% else %}
+  <div class="card border-0 shadow-sm p-4 text-center bg-white">
+    <div class="fs-1 mb-2">📄</div>
+    <h2 class="h5 fw-bold">Preview not available for this file type</h2>
+    <p class="text-muted mb-3">
+      Only PDF, image (JPG, PNG, GIF, WEBP), Word (.docx, .doc), and Text (.txt, .csv) files can be previewed in the browser.
+      Download this file to open it on your computer.
+    </p>
+    <div class="d-flex justify-content-center gap-2">
+      <a href="{% url 'documents:document_attachment_download' attachment.pk %}" class="btn btn-primary btn-sm">
+        ⬇️ Download File
+      </a>
+      {% if not is_embed %}
+        <a href="{% url 'documents:document_detail' document.pk %}" class="btn btn-outline-secondary btn-sm">
+          Back to Document
+        </a>
+      {% endif %}
+    </div>
+  </div>
+{% endif %}

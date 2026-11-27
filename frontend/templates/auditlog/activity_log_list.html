@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+
+{% block title %}Activity Log - Office Document Records Management System{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-2">
+  <div class="page-header">
+    <div>
+      <div class="page-kicker">Oversight</div>
+      <h1 class="h4 fw-bold mb-1">Activity Log</h1>
+      <p class="text-muted small mb-0">
+        Read-only audit trail of important office actions. Log entries cannot be edited or deleted.
+      </p>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body p-3">
+      <form method="get" action="{% url 'auditlog:activity_log_list' %}">
+        <div class="row g-2 align-items-end">
+          <div class="col-12 col-md-3">
+            <label for="filter-user" class="form-label small fw-semibold mb-1">User</label>
+            <select name="user" id="filter-user" class="form-select form-select-sm">
+              <option value="">All users</option>
+              <option value="anonymous" {% if filter_user == 'anonymous' %}selected{% endif %}>Anonymous / failed sign-in</option>
+              {% for u in users %}
+                <option value="{{ u.pk }}" {% if filter_user == u.pk|stringformat:'s' %}selected{% endif %}>
+                  {{ u.username }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12 col-md-3">
+            <label for="filter-action" class="form-label small fw-semibold mb-1">Action</label>
+            <select name="action" id="filter-action" class="form-select form-select-sm">
+              <option value="">All actions</option>
+              {% for value, label in action_choices %}
+                <option value="{{ value }}" {% if filter_action == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="filter-date-from" class="form-label small fw-semibold mb-1">Date From</label>
+            <input type="date" name="date_from" id="filter-date-from" value="{{ filter_date_from }}" class="form-control form-control-sm">
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="filter-date-to" class="form-label small fw-semibold mb-1">Date To</label>
+            <input type="date" name="date_to" id="filter-date-to" value="{{ filter_date_to }}" class="form-control form-control-sm">
+          </div>
+          <div class="col-12 col-md-2 d-flex gap-1">
+            <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">Filter</button>
+            <a href="{% url 'auditlog:activity_log_list' %}" class="btn btn-outline-secondary btn-sm">Reset</a>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Log entries -->
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">Timestamp</th>
+            <th>User</th>
+            <th>Action</th>
+            <th>Target</th>
+            <th>Details</th>
+            <th>IP Address</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+            <tr>
+              <td class="ps-3 text-nowrap small">{{ log.created_at|date:'Y-m-d H:i' }}</td>
+              <td class="small">
+                {% if log.user %}
+                  {{ log.user.username }}
+                {% else %}
+                  <span class="text-muted">anonymous</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if 'failed' in log.action %}
+                  <span class="badge bg-danger">{{ log.get_action_display }}</span>
+                {% elif 'delete' in log.action or 'deactivate' in log.action %}
+                  <span class="badge bg-warning text-dark">{{ log.get_action_display }}</span>
+                {% elif 'create' in log.action or 'upload' in log.action %}
+                  <span class="badge bg-success">{{ log.get_action_display }}</span>
+                {% else %}
+                  <span class="badge bg-secondary">{{ log.get_action_display }}</span>
+                {% endif %}
+              </td>
+              <td class="small">
+                <div class="fw-semibold">{{ log.target_type|default:'—' }}</div>
+                <div class="text-muted">{{ log.target_repr|default:'—' }}</div>
+              </td>
+              <td class="small text-muted">{{ log.details|default:'—' }}</td>
+              <td class="small text-nowrap">{{ log.ip_address|default:'—' }}</td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6" class="text-center py-5 text-muted">No activity log entries match these filters.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if is_paginated %}
+      <div class="card-footer bg-white border-top d-flex justify-content-between align-items-center py-2 px-3 small">
+        <span class="text-muted">
+          Page {{ page_obj.number }} of {{ paginator.num_pages }} ({{ paginator.count }} entries)
+        </span>
+        <ul class="pagination pagination-sm mb-0">
+          {% if page_obj.has_previous %}
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if querystring %}&amp;{{ querystring }}{% endif %}">Previous</a></li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">Previous</span></li>
+          {% endif %}
+          <li class="page-item disabled"><span class="page-link">{{ page_obj.number }} / {{ paginator.num_pages }}</span></li>
+          {% if page_obj.has_next %}
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if querystring %}&amp;{{ querystring }}{% endif %}">Next</a></li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">Next</span></li>
+          {% endif %}
+        </ul>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,366 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ document.reference_number }} - Office Records{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-2">
+  <!-- Back Button & Actions Bar -->
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <a href="{% url 'documents:document_list' %}" class="btn btn-outline-secondary btn-sm">
+        ← Back to Documents
+      </a>
+    </div>
+    <div class="d-flex gap-2">
+      {% if primary_attachment %}
+        <button type="button" class="btn btn-outline-dark btn-sm px-3 fw-semibold"
+                id="btnPreviewUploadedFileTop"
+                data-bs-toggle="modal" data-bs-target="#uploadedFilePreviewModal"
+                data-file-preview-trigger="true"
+                data-file-name="{{ primary_attachment.original_name }}"
+                data-content-url="{% url 'documents:document_attachment_content' primary_attachment.pk %}"
+                data-preview-url="{% url 'documents:document_attachment_preview' primary_attachment.pk %}"
+                data-download-url="{% url 'documents:document_attachment_download' primary_attachment.pk %}"
+                data-is-pdf="{{ primary_attachment.is_pdf|yesno:'true,false' }}"
+                data-is-image="{{ primary_attachment.is_image|yesno:'true,false' }}">
+          👁️ Preview &amp; Print Uploaded Document
+        </button>
+      {% endif %}
+      <a href="{% url 'documents:document_edit' document.pk %}" class="btn btn-primary btn-sm px-3 fw-semibold">
+        ✏️ Edit Document
+      </a>
+      {% if user.is_head %}
+        <a href="{% url 'documents:document_delete' document.pk %}" class="btn btn-outline-danger btn-sm">
+          🗑️ Move to Deleted
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if document.is_overdue %}
+    <div class="alert alert-danger shadow-sm d-flex align-items-center mb-3" role="alert">
+      <span class="fs-4 me-2">⚠️</span>
+      <div>
+        <strong>Attention: Action Overdue!</strong>
+        <div>The deadline ({{ document.due_date|date:"Y-m-d" }}) for this document has elapsed and its status is currently "{{ document.get_status_display }}".</div>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if not document.is_approved %}
+    <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2" role="status">
+      <span><strong>Awaiting Head approval.</strong> This record is not yet in the active register.</span>
+      {% if user.is_head %}
+        <form method="post" action="{% url 'documents:document_approve' document.pk %}">
+          {% csrf_token %}<button type="submit" class="btn btn-success btn-sm">Approve and register</button>
+        </form>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <!-- Document Card -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <span class="badge bg-secondary me-2">{{ document.get_doc_type_display }}</span>
+        {% if document.direction == 'incoming' %}
+          <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Incoming</span>
+        {% elif document.direction == 'outgoing' %}
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Outgoing</span>
+        {% endif %}
+        <h2 class="h4 fw-bold mt-2 mb-0">{{ document.title }}</h2>
+      </div>
+      <div>
+        <span class="badge fs-6 {% if document.status == 'Completed' %}bg-success{% elif document.status == 'Processing' %}bg-primary{% elif document.status == 'Archived' %}bg-secondary{% else %}bg-warning text-dark{% endif %}">
+          {{ document.get_status_display }}
+        </span>
+      </div>
+    </div>
+
+    {% if primary_attachment %}
+      <!-- Featured Official Uploaded Document Banner -->
+      <div class="px-4 pt-3">
+        <div class="alert alert-light border shadow-sm d-flex flex-wrap justify-content-between align-items-center gap-3 p-3 mb-0 rounded-3">
+          <div class="d-flex align-items-center gap-3 min-w-0">
+            <span class="fs-2">📄</span>
+            <div class="min-w-0">
+              <div class="badge bg-primary-subtle text-primary border border-primary-subtle text-uppercase mb-1">Official Uploaded Document</div>
+              <div>
+                <a href="#" class="fw-bold fs-6 text-dark text-decoration-none text-truncate d-inline-block align-middle" style="max-width: 480px;"
+                   onclick="openUploadedFilePreview('{{ primary_attachment.original_name|escapejs }}', '{% url 'documents:document_attachment_content' primary_attachment.pk %}', {{ primary_attachment.is_pdf|yesno:'true,false' }}, {{ primary_attachment.is_image|yesno:'true,false' }}, '{% url 'documents:document_attachment_download' primary_attachment.pk %}', '{% url 'documents:document_attachment_preview' primary_attachment.pk %}'); return false;"
+                   title="Click to preview and print {{ primary_attachment.original_name }}">
+                  {{ primary_attachment.original_name }}
+                </a>
+              </div>
+              <small class="text-muted">Uploaded by {{ primary_attachment.uploaded_by.get_full_name|default:primary_attachment.uploaded_by.username }} &middot; {{ primary_attachment.uploaded_at|date:"Y-m-d H:i" }}</small>
+            </div>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-primary btn-sm px-3 fw-semibold" id="btnPreviewOfficialDocBanner"
+                    data-bs-toggle="modal" data-bs-target="#uploadedFilePreviewModal"
+                    data-file-preview-trigger="true"
+                    data-file-name="{{ primary_attachment.original_name }}"
+                    data-content-url="{% url 'documents:document_attachment_content' primary_attachment.pk %}"
+                    data-preview-url="{% url 'documents:document_attachment_preview' primary_attachment.pk %}"
+                    data-download-url="{% url 'documents:document_attachment_download' primary_attachment.pk %}"
+                    data-is-pdf="{{ primary_attachment.is_pdf|yesno:'true,false' }}"
+                    data-is-image="{{ primary_attachment.is_image|yesno:'true,false' }}">
+              👁️ Preview &amp; Print Document
+            </button>
+            <a href="{% url 'documents:document_attachment_preview' primary_attachment.pk %}" class="btn btn-outline-secondary btn-sm" title="Open full screen preview in new tab" target="_blank">
+              ⛶ Full Screen
+            </a>
+            <a href="{% url 'documents:document_attachment_download' primary_attachment.pk %}" class="btn btn-outline-secondary btn-sm" title="Download raw file">
+              ⬇️ Download
+            </a>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="card-body p-4">
+      <div class="row g-4">
+        <!-- Column 1: Core Identifiers -->
+        <div class="col-12 col-md-6">
+          <table class="table table-sm table-borderless mb-0">
+            <tbody>
+              <tr>
+                <th class="text-muted w-40 ps-0">Official Reference No.:</th>
+                <td class="fw-bold fs-6">{{ document.reference_number }}</td>
+              </tr>
+              <tr>
+                <th class="text-muted ps-0">Document Type:</th>
+                <td>{{ document.get_doc_type_display }}</td>
+              </tr>
+              <tr>
+                <th class="text-muted ps-0">Direction:</th>
+                <td>{{ document.get_direction_display }}</td>
+              </tr>
+              <tr>
+                <th class="text-muted ps-0">Party ({% if document.direction == 'incoming' %}From{% else %}To{% endif %}):</th>
+                <td class="fw-semibold">{{ document.party }}</td>
+              </tr>
+              <tr>
+                <th class="text-muted ps-0">Date Registered:</th>
+                <td>{{ document.date_received_sent|date:"Y-m-d" }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Column 2: Status & Assignment -->
+        <div class="col-12 col-md-6">
+          <table class="table table-sm table-borderless mb-0">
+            <tbody>
+              <tr>
+                <th class="text-muted w-40 ps-0">Current Status:</th>
+                <td>{{ document.get_status_display }}</td>
+              </tr>
+              <tr>
+                <th class="text-muted ps-0">Action Due Date:</th>
+                <td>
+                  {% if document.due_date %}
+                    {{ document.due_date|date:"Y-m-d" }}
+                    {% if document.is_overdue %}
+                      <span class="badge bg-danger ms-1">OVERDUE</span>
+                    {% endif %}
+                  {% else %}
+                    <span class="text-muted">None specified</span>
+                  {% endif %}
+                </td>
+              </tr>
+              <tr>
+                <th class="text-muted ps-0">Assigned Personnel:</th>
+                <td>
+                  {% if document.assigned_to %}
+                    <span class="fw-semibold">{{ document.assigned_to.get_full_name|default:document.assigned_to.username }}</span>
+                    <span class="badge badge-role-{{ document.assigned_to.role }} ms-1">{{ document.assigned_to.get_role_display }}</span>
+                  {% else %}
+                    <span class="text-muted">Unassigned</span>
+                  {% endif %}
+                </td>
+              </tr>
+              <tr>
+                <th class="text-muted ps-0">Created By:</th>
+                <td>{{ document.created_by.get_full_name|default:document.created_by.username }} (@{{ document.created_by.username }})</td>
+              </tr>
+              <tr>
+                <th class="text-muted ps-0">Recorded On:</th>
+                <td class="small text-muted">{{ document.created_at|date:"Y-m-d H:i" }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Remarks Section -->
+      <div class="mt-4 pt-3 border-top">
+        <h5 class="h6 fw-bold text-muted mb-2">Remarks & Internal Instructions</h5>
+        <div class="p-3 bg-light rounded-2 border">
+          {% if document.remarks %}
+            <p class="mb-0 text-dark" style="white-space: pre-wrap;">{{ document.remarks }}</p>
+          {% else %}
+            <span class="text-muted small fst-italic">No remarks or internal notes recorded for this document.</span>
+          {% endif %}
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    {% if assignment_form %}
+      <div class="col-12 col-lg-4">
+        <div class="card h-100"><div class="card-body">
+          <h3 class="h6">Assign document</h3>
+          <form method="post" action="{% url 'documents:document_assign' document.pk %}">
+            {% csrf_token %}
+            <div class="mb-2">{{ assignment_form.assigned_to.label_tag }}{{ assignment_form.assigned_to }}</div>
+            <div class="mb-2">{{ assignment_form.note.label_tag }}{{ assignment_form.note }}</div>
+            <button class="btn btn-outline-primary btn-sm" type="submit">Save assignment</button>
+          </form>
+        </div></div>
+      </div>
+    {% endif %}
+    {% if user.is_head %}
+      <div class="col-12 col-lg-4">
+        <div class="card h-100"><div class="card-body">
+          <h3 class="h6">Update status</h3>
+          <form method="post" action="{% url 'documents:document_status' document.pk %}">
+            {% csrf_token %}
+            <div class="mb-2">{{ status_form.status.label_tag }}{{ status_form.status }}</div>
+            <div class="mb-2">{{ status_form.note.label_tag }}{{ status_form.note }}</div>
+            <button class="btn btn-primary btn-sm" type="submit">Update status</button>
+          </form>
+        </div></div>
+      </div>
+    {% endif %}
+    <div class="col-12 {% if user.is_head %}col-lg-4{% endif %}">
+      <div class="card h-100"><div class="card-body">
+        <h3 class="h6">Attachments</h3>
+        <ul class="list-unstyled small mb-3">
+          {% for attachment in attachments %}
+            <li class="mb-2 d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom pb-2">
+              <div class="min-w-0">
+                <a href="#" class="fw-semibold text-decoration-none text-primary d-inline-block text-truncate" style="max-width: 200px;"
+                   onclick="openUploadedFilePreview('{{ attachment.original_name|escapejs }}', '{% url 'documents:document_attachment_content' attachment.pk %}', {{ attachment.is_pdf|yesno:'true,false' }}, {{ attachment.is_image|yesno:'true,false' }}, '{% url 'documents:document_attachment_download' attachment.pk %}', '{% url 'documents:document_attachment_preview' attachment.pk %}'); return false;"
+                   title="Click to preview and print {{ attachment.original_name }}">
+                  📄 {{ attachment.original_name }}
+                </a>
+                <div class="text-muted small">by {{ attachment.uploaded_by.get_full_name|default:attachment.uploaded_by.username }} &middot; {{ attachment.uploaded_at|date:"Y-m-d" }}</div>
+              </div>
+              <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-primary btn-sm"
+                        data-bs-toggle="modal" data-bs-target="#uploadedFilePreviewModal"
+                        data-file-preview-trigger="true"
+                        data-file-name="{{ attachment.original_name }}"
+                        data-content-url="{% url 'documents:document_attachment_content' attachment.pk %}"
+                        data-preview-url="{% url 'documents:document_attachment_preview' attachment.pk %}"
+                        data-download-url="{% url 'documents:document_attachment_download' attachment.pk %}"
+                        data-is-pdf="{{ attachment.is_pdf|yesno:'true,false' }}"
+                        data-is-image="{{ attachment.is_image|yesno:'true,false' }}"
+                        title="Preview and print this uploaded document">
+                  👁️ Preview &amp; Print
+                </button>
+                <a href="{% url 'documents:document_attachment_preview' attachment.pk %}" class="btn btn-outline-secondary btn-sm" title="Open full screen preview in new tab" target="_blank">
+                  ⛶ Full Page
+                </a>
+                <a href="{% url 'documents:document_attachment_download' attachment.pk %}" class="btn btn-outline-secondary btn-sm" title="Download original file">
+                  ⬇️
+                </a>
+              </div>
+            </li>
+          {% empty %}<li class="text-muted">No attachments.</li>{% endfor %}
+        </ul>
+        {% if user.is_head %}
+          <form method="post" enctype="multipart/form-data" action="{% url 'documents:document_attachment_upload' document.pk %}">
+            {% csrf_token %}
+            {{ attachment_form.file }}
+            {% if attachment_form.file.errors %}<div class="text-danger small">{{ attachment_form.file.errors }}</div>{% endif %}
+            <div class="form-text mb-2">PDF, JPG, PNG, or DOCX; maximum 10 MB.</div>
+            <button class="btn btn-outline-primary btn-sm" type="submit">Upload attachment</button>
+          </form>
+        {% else %}
+          <p class="small text-muted mb-0">Attachments must be included when the document is submitted. Only the Head can add attachments later.</p>
+        {% endif %}
+      </div></div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white"><h3 class="h6 mb-0">History</h3></div>
+    <div class="list-group list-group-flush">
+      {% for entry in history %}
+        <div class="list-group-item">
+          <div class="d-flex justify-content-between gap-2">
+            <strong>{{ entry.get_action_display }}</strong>
+            <time class="small text-muted">{{ entry.changed_at|date:"Y-m-d H:i" }}</time>
+          </div>
+          <div class="small">{{ entry.changed_by.get_full_name|default:entry.changed_by.username }}
+            {% if entry.old_value or entry.new_value %}: {{ entry.old_value|default:"—" }} → {{ entry.new_value|default:"—" }}{% endif %}</div>
+          {% if entry.note %}<div class="small text-muted">{{ entry.note }}</div>{% endif %}
+        </div>
+      {% empty %}<div class="list-group-item text-muted">No history recorded.</div>{% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Uploaded Official Document Preview & Print Modal -->
+<div class="modal fade" id="uploadedFilePreviewModal" tabindex="-1" aria-labelledby="uploadedFilePreviewModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable" style="max-width: 90vw;">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-light border-bottom py-2 px-3">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+          <span class="fs-4">📄</span>
+          <div class="min-w-0">
+            <h5 class="modal-title h6 fw-bold mb-0 text-truncate" id="uploadedFilePreviewModalLabel">
+              Official Document Preview
+            </h5>
+            <small class="text-muted d-block" id="uploadedFilePreviewSub">Previewing uploaded official file before printing</small>
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" class="btn btn-primary btn-sm px-3 fw-semibold" id="btnModalPrintFile">
+            🖨️ Print Uploaded Document
+          </button>
+          <a href="#" id="btnModalFullPage" target="_blank" class="btn btn-outline-secondary btn-sm" title="Open full screen preview in new tab">
+            ⛶ Full Page
+          </a>
+          <a href="#" id="btnModalDownloadFile" class="btn btn-outline-secondary btn-sm" title="Download raw file">
+            ⬇️ Download
+          </a>
+          <button type="button" class="btn-close ms-2" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+      </div>
+      <div class="modal-body p-0 bg-dark-subtle" style="min-height: 75vh;">
+        <!-- PDF / File Embed (more reliable than iframe for inline document preview) -->
+        <embed id="modalFileEmbed" src="" type="application/pdf" class="d-none" style="width: 100%; height: 78vh; border: none;" title="File Preview">
+        <!-- Word (.docx) Container: renders the document contents server-side -->
+        <div id="modalDocxContainer" class="d-none" style="min-height: 78vh;">
+          <iframe id="modalDocxFrame"
+                  src="about:blank"
+                  style="width: 100%; height: 78vh; border: none; background: #eef1f4;"
+                  title="Word Document Preview"></iframe>
+        </div>
+        <!-- Image Container -->
+        <div id="modalImageContainer" class="d-none text-center p-3" style="min-height: 78vh; overflow: auto;">
+          <img id="modalFileImg" src="" class="img-fluid rounded shadow-sm mx-auto" style="max-height: 75vh;" alt="Official Document Scan">
+        </div>
+        <!-- Fallback when inline preview cannot render -->
+        <div id="modalPreviewFallback" class="d-none text-center p-4 bg-light border rounded">
+          <p class="mb-3">This file type cannot be displayed inline. Download the file to open it on your computer.</p>
+          <div class="d-flex justify-content-center gap-2">
+            <a id="btnModalOpenNewTab" href="#" class="btn btn-primary btn-sm" target="_blank">
+              🔗 Open Document in New Tab
+            </a>
+            <a id="btnModalDownloadFallback" href="#" class="btn btn-outline-secondary btn-sm">
+              ⬇️ Download File
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

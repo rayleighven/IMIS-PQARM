@@ -1,0 +1,13 @@
+{
+  "name": "records-system-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Frontend static assets for Office Document Records Management System",
+  "scripts": {
+    "vendor": "node scripts/vendor.js"
+  },
+  "dependencies": {
+    "bootstrap": "^5.3.3",
+    "chart.js": "^4.4.8"
+  }
+}

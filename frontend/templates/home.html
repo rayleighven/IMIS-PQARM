@@ -1,0 +1,441 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Dashboard - Office Document Records Management System{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-2">
+  <div class="page-header">
+    <div>
+      <h1 class="h3 fw-bold mb-1">
+        Office overview
+      </h1>
+      <p class="text-muted small mb-0">
+        Approved office documents are counted.
+      </p>
+    </div>
+    <div class="page-header-actions">
+      {% if user.is_head %}
+        {% if pending_document_count %}<a href="{% url 'documents:document_list' %}?approval=pending" class="btn btn-warning btn-sm px-3">Documents awaiting approval <span class="badge bg-dark ms-1">{{ pending_document_count }}</span></a>{% endif %}
+        {% if pending_announcement_count %}<a href="{% url 'announcements:announcement_list' %}" class="btn btn-warning btn-sm px-3">Announcements awaiting approval <span class="badge bg-dark ms-1">{{ pending_announcement_count }}</span></a>{% endif %}
+      {% endif %}
+      <a href="{% url 'documents:document_create' %}" class="btn btn-primary btn-sm px-3">Add Document</a>
+      <a href="{% url 'announcements:announcement_create' %}" class="btn btn-outline-secondary btn-sm px-3">Post Announcement</a>
+      <a href="{% url 'reports:report_list' %}" class="btn btn-outline-secondary btn-sm px-3">Reports</a>
+    </div>
+  </div>
+
+  <div class="dashboard-toolbar">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="text-muted small fw-semibold">Period</span>
+      <div class="btn-group btn-group-sm" role="group" aria-label="Dashboard date range">
+        {% for option in range_options %}
+          <a href="?range={{ option.key }}"
+             class="btn {% if option.key == selected_range %}btn-dark{% else %}btn-outline-secondary{% endif %}"
+             {% if option.key == selected_range %}aria-current="page"{% endif %}>
+            {{ option.label }}
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="text-muted small">
+      {% if range_start %}
+        Showing {{ range_start|date:'Y-m-d' }} to {{ range_end|date:'Y-m-d' }}
+      {% else %}
+        Showing all records
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    {% for card in summary_cards %}
+      <div class="col-6 col-md-4 col-xl-2">
+        <a href="{{ card.url }}"
+           class="card dashboard-metric-card tone-{{ card.tone }} h-100 text-decoration-none">
+          <div class="card-body p-3">
+            <div class="metric-label">{{ card.label }}</div>
+            <div class="dashboard-metric {% if card.key == 'overdue' %}text-danger{% endif %}">
+              {{ card.value }}
+            </div>
+            {% if card.note %}
+              <div class="small text-danger mt-1">{{ card.note }}</div>
+            {% else %}
+              <div class="metric-link">View list &rarr;</div>
+            {% endif %}
+          </div>
+        </a>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-xl-5">
+      <div class="card h-100">
+        <div class="card-header py-3">Documents by status</div>
+        <div class="card-body">
+          <div class="chart-shell">
+            <canvas id="statusChart" role="img"
+                    aria-label="Doughnut chart of documents by status for {{ selected_range_label }}"></canvas>
+          </div>
+          <div class="row g-2 mt-2">
+            {% for item in status_breakdown %}
+              <div class="col-6 d-flex align-items-center gap-2 small">
+                <span class="dashboard-dot" style="background-color: {{ item.color }};" aria-hidden="true"></span>
+                <span class="text-muted text-truncate">{{ item.label }}</span>
+                <span class="ms-auto fw-semibold">{{ item.value }}</span>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-xl-7">
+      <div class="card h-100">
+        <div class="card-header py-3">Incoming vs outgoing, last 12 months</div>
+        <div class="card-body">
+          <div class="chart-shell">
+            <canvas id="directionChart" role="img"
+                    aria-label="Bar chart comparing incoming and outgoing documents over the last 12 months"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-lg-6">
+      <div class="card h-100">
+        <div class="card-header d-flex align-items-center gap-2 py-3">
+          <span>Reminders</span>
+          <span id="dashboard-reminder-count" class="badge bg-danger rounded-pill">{{ dashboard_reminder_count }}</span>
+          <a href="{% url 'reminders:reminder_list' %}" class="btn btn-link btn-sm ms-auto text-decoration-none px-0">All reminders</a>
+        </div>
+        <div id="dashboard-reminder-list" class="list-group list-group-flush dashboard-panel-scroll" aria-live="polite">
+          {% for reminder in reminders %}
+            <div class="list-group-item px-3 py-2">
+              <div class="d-flex gap-2">
+                <span aria-hidden="true">{{ reminder.icon }}</span>
+                <div class="min-w-0">
+                  <div class="small text-muted">
+                    {{ reminder.label }}{% if reminder.due_on %} &middot; Due {{ reminder.due_on|date:'Y-m-d' }}{% endif %}
+                  </div>
+                  <a href="{{ reminder.url }}" class="fw-semibold text-decoration-none link-dark d-block text-truncate">
+                    {{ reminder.title }}
+                  </a>
+                </div>
+              </div>
+            </div>
+          {% empty %}
+            <div class="list-group-item px-3 py-4 text-center text-muted">No reminders right now.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+      <div class="card h-100">
+        <div class="card-header d-flex align-items-center gap-2 py-3">
+          <span>Latest announcements</span>
+          <a href="{% url 'announcements:announcement_list' %}" class="btn btn-link btn-sm ms-auto text-decoration-none px-0">View all</a>
+        </div>
+        <div class="list-group list-group-flush dashboard-panel-scroll">
+          {% for announcement in latest_announcements %}
+            <div class="list-group-item px-3 py-2">
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                {% if announcement.pinned %}<span class="badge bg-primary">Pinned</span>{% endif %}
+                <span class="small text-muted">
+                  {{ announcement.created_at|date:'Y-m-d' }}
+                  &middot; {{ announcement.created_by.get_full_name|default:announcement.created_by.username }}
+                </span>
+              </div>
+              <a href="{% url 'announcements:announcement_detail' announcement.pk %}"
+                 class="fw-semibold text-decoration-none link-dark d-block text-truncate">
+                {{ announcement.title }}
+              </a>
+              <div class="small text-muted">{{ announcement.body|truncatechars:120 }}</div>
+            </div>
+          {% empty %}
+            <div class="list-group-item px-3 py-4 text-center text-muted">No active announcements.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="{% if is_manager %}col-12 col-xl-7{% else %}col-12{% endif %}">
+      <div class="card h-100">
+        <div class="card-header d-flex align-items-center py-3">
+          <span>Recent documents</span>
+          <a href="{% url 'documents:document_list' %}" class="btn btn-link btn-sm ms-auto text-decoration-none px-0">View all</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th class="ps-3">Reference</th>
+                <th>Title</th>
+                <th>Direction</th>
+                <th>Status</th>
+                <th class="text-end pe-3">Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for document in recent_documents %}
+                <tr>
+                  <td class="ps-3 text-nowrap small">
+                    <a href="{% url 'documents:document_detail' document.pk %}" class="text-decoration-none fw-semibold">
+                      {{ document.reference_number }}
+                    </a>
+                  </td>
+                  <td class="small">
+                    <div class="text-truncate" style="max-width: 22rem;">{{ document.title }}</div>
+                    {% if document.assigned_to %}
+                      <div class="text-muted">Assigned to {{ document.assigned_to.get_full_name|default:document.assigned_to.username }}</div>
+                    {% endif %}
+                  </td>
+                  <td class="small">
+                    <span class="badge {% if document.direction == 'incoming' %}bg-primary{% else %}bg-secondary{% endif %}">
+                      {{ document.get_direction_display }}
+                    </span>
+                  </td>
+                  <td class="small">
+                    <span class="badge
+                      {% if document.status == 'Completed' %}bg-success
+                      {% elif document.status == 'Processing' %}bg-warning text-dark
+                      {% elif document.status == 'Archived' %}bg-secondary
+                      {% else %}bg-primary{% endif %}">
+                      {{ document.get_status_display }}
+                    </span>
+                  </td>
+                  <td class="text-end pe-3 small text-nowrap">{{ document.date_received_sent|date:'Y-m-d' }}</td>
+                </tr>
+              {% empty %}
+                <tr>
+                  <td colspan="5" class="text-center py-4 text-muted">No documents to show.</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    {% if is_manager %}
+      <div class="col-12 col-xl-5">
+        <div class="card mb-3">
+          <div class="card-header py-3">Workload per staff</div>
+          <div class="card-body py-2 dashboard-panel-scroll">
+            {% for person in workload %}
+              <div class="py-2 border-bottom">
+                <div class="d-flex align-items-center justify-content-between gap-2">
+                  <div class="min-w-0">
+                    <div class="fw-semibold text-truncate">{{ person.get_full_name|default:person.username }}</div>
+                    <div class="small text-muted">{{ person.get_role_display }}</div>
+                  </div>
+                  <span class="badge bg-secondary">{{ person.open_documents }} open</span>
+                </div>
+                <div class="progress mt-2" style="height: 4px;" role="progressbar"
+                     aria-label="{{ person.get_full_name|default:person.username }} open documents"
+                     aria-valuenow="{{ person.open_documents }}" aria-valuemin="0" aria-valuemax="{{ workload_max }}">
+                  <div class="progress-bar" style="width: {% widthratio person.open_documents workload_max 100 %}%"></div>
+                </div>
+              </div>
+            {% empty %}
+              <div class="py-4 text-center text-muted small">No open assignments.</div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header d-flex align-items-center py-3">
+            <span>Recent activity</span>
+            <a href="{% url 'auditlog:activity_log_list' %}" class="btn btn-link btn-sm ms-auto text-decoration-none px-0">Audit log</a>
+          </div>
+          <div class="card-body py-2 dashboard-panel-scroll">
+            {% for entry in recent_activity %}
+              <div class="py-2 border-bottom small">
+                <div class="d-flex justify-content-between gap-2">
+                  <span class="fw-semibold text-truncate">{{ entry.get_action_display }}</span>
+                  <span class="text-muted text-nowrap">{{ entry.created_at|date:'m-d H:i' }}</span>
+                </div>
+                <div class="text-muted text-truncate">
+                  {{ entry.user.username|default:'anonymous' }}
+                  {% if entry.target_repr %}&middot; {{ entry.target_repr|truncatechars:42 }}{% endif %}
+                </div>
+              </div>
+            {% empty %}
+              <div class="py-4 text-center text-muted small">No activity yet.</div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ status_labels|json_script:"dashboard-status-labels" }}
+{{ status_values|json_script:"dashboard-status-values" }}
+{{ status_colors|json_script:"dashboard-status-colors" }}
+{{ direction_labels|json_script:"dashboard-direction-labels" }}
+{{ incoming_values|json_script:"dashboard-incoming-values" }}
+{{ outgoing_values|json_script:"dashboard-outgoing-values" }}
+<script>
+(function () {
+  const readJSON = (id) => JSON.parse(document.getElementById(id).textContent);
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (window.Chart) {
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    Chart.defaults.color = '#64748b';
+
+    const statusCanvas = document.getElementById('statusChart');
+    if (statusCanvas) {
+      new Chart(statusCanvas, {
+        type: 'doughnut',
+        data: {
+          labels: readJSON('dashboard-status-labels'),
+          datasets: [{
+            data: readJSON('dashboard-status-values'),
+            backgroundColor: readJSON('dashboard-status-colors'),
+            borderWidth: 0,
+            hoverOffset: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '62%',
+          animation: reduceMotion ? false : { duration: 400 },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (context) => ' ' + context.label + ': ' + context.parsed
+              }
+            }
+          }
+        }
+      });
+    }
+
+    const directionCanvas = document.getElementById('directionChart');
+    if (directionCanvas) {
+      new Chart(directionCanvas, {
+        type: 'bar',
+        data: {
+          labels: readJSON('dashboard-direction-labels'),
+          datasets: [
+            {
+              label: 'Incoming',
+              data: readJSON('dashboard-incoming-values'),
+              backgroundColor: '#0d9488',
+              borderRadius: 3,
+              maxBarThickness: 24
+            },
+            {
+              label: 'Outgoing',
+              data: readJSON('dashboard-outgoing-values'),
+              backgroundColor: '#94a3b8',
+              borderRadius: 3,
+              maxBarThickness: 24
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: reduceMotion ? false : { duration: 400 },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 6 }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: { precision: 0 },
+              grid: { color: 'rgba(15, 23, 42, 0.08)' }
+            }
+          },
+          plugins: {
+            legend: {
+              position: 'top',
+              labels: { usePointStyle: true, boxWidth: 8 }
+            }
+          }
+        }
+      });
+    }
+  }
+
+  const reminderList = document.getElementById('dashboard-reminder-list');
+  const reminderCount = document.getElementById('dashboard-reminder-count');
+  const feedUrl = "{% url 'reminders:reminder_feed' %}";
+
+  function renderReminders(data) {
+    if (reminderCount) {
+      reminderCount.textContent = data.count;
+    }
+    if (!reminderList) {
+      return;
+    }
+    reminderList.replaceChildren();
+    if (!data.items || data.items.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'list-group-item px-3 py-4 text-center text-muted';
+      empty.textContent = 'No reminders right now.';
+      reminderList.appendChild(empty);
+      return;
+    }
+
+    data.items.forEach(function (item) {
+      const row = document.createElement('div');
+      row.className = 'list-group-item px-3 py-2';
+
+      const flex = document.createElement('div');
+      flex.className = 'd-flex gap-2';
+
+      const icon = document.createElement('span');
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = item.icon || '';
+
+      const body = document.createElement('div');
+      body.className = 'min-w-0';
+
+      const meta = document.createElement('div');
+      meta.className = 'small text-muted';
+      meta.textContent = item.label + (item.due_on ? ' \u00b7 Due ' + item.due_on : '');
+
+      const link = document.createElement('a');
+      link.href = item.url;
+      link.className = 'fw-semibold text-decoration-none link-dark d-block text-truncate';
+      link.textContent = item.title;
+
+      body.append(meta, link);
+      flex.append(icon, body);
+      row.appendChild(flex);
+      reminderList.appendChild(row);
+    });
+  }
+
+  if (reminderList) {
+    window.setInterval(async function () {
+      try {
+        const response = await fetch(feedUrl, {
+          headers: { 'X-Requested-With': 'XMLHttpRequest' },
+          cache: 'no-store'
+        });
+        if (response.ok) {
+          renderReminders(await response.json());
+        }
+      } catch (error) {
+        // Keep the current panel contents if the refresh fails.
+      }
+    }, 60000);
+  }
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+
+{% block title %}Security Error – Office Records System{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-5">
+  <div class="col-12 col-sm-8 col-md-6 col-lg-5">
+    <div class="card border-0 shadow-sm text-center">
+      <div class="card-body p-5">
+        <span class="fs-1">🛡️</span>
+        <h2 class="h4 fw-bold mt-3 mb-2 text-danger">Security Verification Failed</h2>
+        <p class="text-muted mb-4">
+          Your request could not be verified. This may happen if your session
+          has expired or if the page was open for a long time. Please try again.
+        </p>
+        <a href="/" class="btn btn-primary px-4">Return to Dashboard</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

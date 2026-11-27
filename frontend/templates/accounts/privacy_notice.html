@@ -1,0 +1,132 @@
+{% extends 'base.html' %}
+
+{% block title %}Privacy Compliance Notice - Office Document Records Management System{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-3">
+  <div class="col-12 col-lg-10 col-xl-9">
+
+    {% if user.is_authenticated and not user.privacy_accepted_at %}
+      <div class="alert alert-warning border-warning shadow-sm mb-4" role="alert">
+        <h4 class="alert-heading h5 fw-bold d-flex align-items-center">
+          <span class="me-2">⚠️</span> Mandatory Privacy Compliance Acknowledgment
+        </h4>
+        <p class="mb-0">
+          In accordance with office privacy regulations and data protection laws, all personnel must review and acknowledge this Privacy Compliance Notice prior to accessing or handling document records.
+        </p>
+      </div>
+    {% elif user.is_authenticated and user.privacy_accepted_at %}
+      <div class="alert alert-success border-success shadow-sm mb-4" role="alert">
+        <div class="d-flex align-items-center">
+          <span class="fs-5 me-2">✅</span>
+          <div>
+            <strong>Compliance Status: Accepted</strong>
+            <div class="small">You officially acknowledged this privacy notice on {{ user.privacy_accepted_at|date:"Y-m-d H:i:s" }}.</div>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+        <div>
+          <h2 class="h4 fw-bold mb-0">Office Data Privacy & Records Compliance Policy</h2>
+          <small class="text-muted">Effective Date: 2026-01-01 | Standard Office Operating Procedure</small>
+        </div>
+        <span class="badge bg-secondary">Official Notice</span>
+      </div>
+
+      <div class="card-body p-4 text-secondary">
+
+        <section class="mb-4">
+          <h5 class="fw-bold text-dark">1. Purpose and Objective</h5>
+          <p>
+            The Office Document Records Management System is established to maintain secure, auditable, and confidential records of all incoming and outgoing office communications, memorandums, reports, and administrative decisions. This policy establishes the requirements for handling official documents containing personal and organizational information.
+          </p>
+        </section>
+
+        <section class="mb-4">
+          <h5 class="fw-bold text-dark">2. Categories of Information Processed</h5>
+          <p>
+            Documents tracked within this system may contain:
+          </p>
+          <ul>
+            <li><strong>Correspondent Information:</strong> Full names, organizational titles, contact addresses, phone numbers, and official email addresses of sending and receiving parties.</li>
+            <li><strong>Official Document Contents:</strong> Letters, endorsements, memoranda, contracts, vouchers, and compliance reports.</li>
+            <li><strong>Audit Logs & Timestamps:</strong> User identity, system actions, login timestamps, and record modification histories.</li>
+          </ul>
+        </section>
+
+        <section class="mb-4">
+          <h5 class="fw-bold text-dark">3. Principle of Confidentiality & Role-Based Access</h5>
+          <p>
+            Access to document records is strictly compartmentalized based on authorized office roles:
+          </p>
+          <ul>
+            <li><strong>Head of Office:</strong> Exercises full organizational oversight, user management, audit review, and backup authorizations.</li>
+            <li><strong>Secretary:</strong> Facilitates incoming document classification, distribution, announcements, and compliance logs.</li>
+            <li><strong>Secretary and Staff:</strong> May view and update approved office documents but cannot delete them. New documents and announcements they submit stay private until the Head approves them.</li>
+          </ul>
+          <p class="text-danger fw-semibold">
+            Personnel are strictly prohibited from disclosing, exporting, or transmitting office records to unauthorized third parties or personal devices.
+          </p>
+        </section>
+
+        <section class="mb-4">
+          <h5 class="fw-bold text-dark">4. Record Retention & Soft-Deletion</h5>
+          <p>
+            To maintain historical integrity and prevent accidental data destruction:
+          </p>
+          <ul>
+            <li>Routine document deletions are treated as <strong>soft-deletes</strong> (marked inactive rather than purged).</li>
+            <li>Permanent disposal of archived records can only be executed by the Head of Office pursuant to formal records disposal schedules.</li>
+            <li>All activities and data subject inquiries are automatically logged in an immutable audit registry.</li>
+          </ul>
+        </section>
+
+        <section class="mb-4">
+          <h5 class="fw-bold text-dark">5. Breach Reporting & Data Subject Inquiries</h5>
+          <p>
+            Any security anomaly, unauthorized disclosure, or suspected breach must be reported immediately to the Head of Office. Office personnel shall cooperate with compliance reviews and data subject requests under the Data Privacy Act.
+          </p>
+        </section>
+
+        <!-- Acceptance Form / Navigation -->
+        <div class="mt-4 pt-3 border-top">
+          {% if user.is_authenticated and not user.privacy_accepted_at %}
+            <form method="post" action="{% url 'accounts:privacy_accept' %}">
+              {% csrf_token %}
+              <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" id="confirmCheckbox" required>
+                <label class="form-check-label text-dark fw-semibold" for="confirmCheckbox">
+                  I hereby confirm that I have read, understood, and agreed to adhere to the Office Data Privacy and Records Compliance Policy.
+                </label>
+              </div>
+              <div class="d-flex justify-content-between align-items-center">
+                <form method="post" action="{% url 'accounts:logout' %}" class="d-inline">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-outline-secondary btn-sm">Log Out</button>
+                </form>
+                <button type="submit" class="btn btn-primary px-4 fw-semibold">
+                  Accept Policy & Continue
+                </button>
+              </div>
+            </form>
+          {% elif user.is_authenticated %}
+            <div class="d-flex justify-content-between align-items-center">
+              <a href="/" class="btn btn-primary btn-sm px-4">Return to Dashboard</a>
+              <span class="text-muted small">Status: Compliant</span>
+            </div>
+          {% else %}
+            <div class="d-flex justify-content-between align-items-center">
+              <a href="{% url 'accounts:login' %}" class="btn btn-primary btn-sm px-4">Back to Sign In</a>
+              <span class="text-muted small">Office Records Management Intranet</span>
+            </div>
+          {% endif %}
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+
+{% block title %}Archived Announcements - Office Document Records Management System{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-2">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+    <div>
+      <h1 class="h4 fw-bold mb-1">Archived Announcements</h1>
+      <p class="text-muted small mb-0">Archived notices are hidden from the active announcement list.</p>
+    </div>
+    <a href="{% url 'announcements:announcement_list' %}" class="btn btn-outline-secondary btn-sm">&larr; Active Announcements</a>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">Title</th>
+            <th>Posted By</th>
+            <th>Posted On</th>
+            <th>Read By</th>
+            <th class="text-end pe-3">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for announcement in announcements %}
+            <tr>
+              <td class="ps-3 fw-semibold">
+                <a href="{% url 'announcements:announcement_detail' announcement.pk %}" class="text-decoration-none link-dark">
+                  {{ announcement.title }}
+                </a>
+              </td>
+              <td>{{ announcement.created_by.get_full_name|default:announcement.created_by.username }}</td>
+              <td class="text-nowrap">{{ announcement.created_at|date:"Y-m-d" }}</td>
+              <td>{{ announcement.read_count }} user{{ announcement.read_count|pluralize }}</td>
+              <td class="text-end pe-3 text-nowrap">
+                <a href="{% url 'announcements:announcement_detail' announcement.pk %}" class="btn btn-sm btn-outline-secondary">View</a>
+                <form method="post" action="{% url 'announcements:announcement_unarchive' announcement.pk %}" class="d-inline">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-success">Unarchive</button>
+                </form>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="5" class="text-center py-5 text-muted">No archived announcements.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

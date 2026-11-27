@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+
+{% block title %}Retention Disposal - Compliance{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-2">
+  <div class="page-header">
+    <div>
+      <div class="page-kicker">Compliance</div>
+      <h1 class="h4 fw-bold mb-1">Retention Disposal</h1>
+      <p class="text-muted small mb-0">
+        Archived documents whose retention period has passed. Head of Office may permanently
+        dispose of a selected document (record + attachment files). This cannot be undone.
+      </p>
+    </div>
+  </div>
+
+  {% if due_for_disposal %}
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="ps-3">Reference No.</th>
+              <th>Title</th>
+              <th>Type</th>
+              <th>Received</th>
+              <th>Retention Expires</th>
+              <th class="text-end pe-3">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for doc in due_for_disposal %}
+              <tr>
+                <td class="ps-3 fw-semibold text-nowrap">{{ doc.reference_number }}</td>
+                <td class="small">{{ doc.title }}</td>
+                <td class="small">{{ doc.get_doc_type_display }}</td>
+                <td class="small text-nowrap">{{ doc.date_received_sent|date:'Y-m-d' }}</td>
+                <td class="small text-nowrap text-danger fw-semibold">{{ doc.retention_expiry|date:'Y-m-d' }}</td>
+                <td class="text-end pe-3 text-nowrap">
+                  <form method="post" action="{% url 'compliance:retention_dispose' doc.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-danger"
+                            onclick="return confirm('Permanently dispose of {{ doc.reference_number }}? This deletes the record and its files and cannot be undone.');">
+                      🗑️ Dispose
+                    </button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% else %}
+    <div class="card border-0 shadow-sm">
+      <div class="card-body text-center py-5 text-muted">
+        <div class="fs-4 mb-2">✅</div>
+        <div>No archived documents are past their retention period.</div>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

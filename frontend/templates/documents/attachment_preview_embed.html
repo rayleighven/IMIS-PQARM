@@ -1,0 +1,24 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ attachment.original_name }}</title>
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <style>
+    html, body { background: #eef1f4; }
+    .embed-shell { padding: 1rem; }
+    @media print {
+      html, body { background: #fff; }
+      .embed-shell { padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main class="embed-shell">
+    {% include 'documents/includes/attachment_preview_content.html' %}
+  </main>
+</body>
+</html>

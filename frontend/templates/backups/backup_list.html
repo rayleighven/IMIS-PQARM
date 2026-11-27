@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Backup Management - Office Records{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-2">
+  <div class="page-header">
+    <div>
+      <div class="page-kicker">Administration</div>
+      <h1 class="h4 fw-bold mb-1">Database Backups</h1>
+      <p class="text-muted small mb-0">Create and review PostgreSQL dumps for the office records system.</p>
+    </div>
+    <div class="page-header-actions">
+      <button type="button" class="btn btn-primary btn-sm px-3 fw-semibold" data-bs-toggle="modal" data-bs-target="#backupModal">
+        Run Backup
+      </button>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover table-sm align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">Filename</th>
+            <th>Date</th>
+            <th>Size</th>
+            <th>Age</th>
+            <th class="text-end pe-3">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for backup in backups %}
+          <tr>
+            <td class="ps-3">
+              <div class="fw-semibold">{{ backup.filename }}</div>
+              <div class="small text-muted text-truncate" style="max-width: 28rem;"><code>{{ backup.filepath }}</code></div>
+            </td>
+            <td class="small text-nowrap">{{ backup.date }}</td>
+            <td class="small">{{ backup.size_formatted }}</td>
+            <td>
+              {% if backup.age_hours <= 72 %}
+              <span class="badge bg-success">{{ backup.age_hours }}h</span>
+              {% elif backup.age_hours <= 168 %}
+              <span class="badge bg-warning text-dark">{{ backup.age_hours }}h</span>
+              {% else %}
+              <span class="badge bg-danger">{{ backup.age_hours }}h</span>
+              {% endif %}
+            </td>
+            <td class="text-end pe-3">
+              <button type="button" class="btn btn-sm btn-outline-danger delete-backup" data-filename="{{ backup.filename }}">Delete</button>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="5" class="empty-state">No backups found.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="backupModal" tabindex="-1" aria-labelledby="backupModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <form method="post" action="{% url 'backups:backup_now' %}" id="backupForm">
+        {% csrf_token %}
+        <div class="modal-header">
+          <h5 class="modal-title" id="backupModalLabel">Run Database Backup</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-2">This will create a PostgreSQL database dump using <code>pg_dump</code>.</p>
+          <p class="mb-3"><strong>Backup directory:</strong> <code id="backupDirPath">{{ backup_dir|default:'' }}</code></p>
+          <hr>
+          <p class="mb-2">Settings read from <code>backend/.env</code>:</p>
+          <ul class="mb-0">
+            <li>Database: <code id="dbName">{{ db_name|default:'records_db' }}</code></li>
+            <li>User: <code id="dbUser">{{ db_user|default:'postgres' }}</code></li>
+            <li>Host: <code id="dbHost">{{ db_host|default:'127.0.0.1' }}</code></li>
+            <li>Port: <code id="dbPort">{{ db_port|default:'5432' }}</code></li>
+          </ul>
+          <div class="alert alert-warning mt-3 mb-0" id="pgWarning" role="alert">
+            Ensure <code>pg_dump</code> is available in the system PATH and PostgreSQL is running.
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Backup</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const backupDir = "{{ backup_dir|default:''|escapejs }}";
+  const backupDirEl = document.getElementById('backupDirPath');
+  if (backupDirEl && backupDir) {
+    backupDirEl.textContent = backupDir;
+  }
+
+  const deleteUrlTemplate = "{% url 'backups:delete_backup' '___FILENAME___' %}";
+  const deleteButtons = document.querySelectorAll('.delete-backup');
+  deleteButtons.forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      const filename = this.getAttribute('data-filename');
+      if (!filename) return;
+      if (confirm('Are you sure you want to delete the backup file "' + filename + '"?')) {
+        fetch(deleteUrlTemplate.replace('___FILENAME___', filename), {
+          method: 'POST',
+          headers: {
+            'X-CSRFToken': getCSRFToken(),
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+          },
+          body: JSON.stringify({ backup_filename: filename })
+        }).then(function(response) { return response.json(); })
+          .then(function(data) {
+            if (data.status === 'ok') {
+              location.reload();
+            } else {
+              alert('Error: ' + (data.message || 'Could not delete backup.'));
+            }
+          }).catch(function() {
+            alert('Error: Could not delete backup.');
+          });
+      }
+    });
+  });
+
+  function getCSRFToken() {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const parts = cookies[i].trim().split('=');
+      if (parts[0] === 'csrftoken') return parts[1];
+    }
+    return '';
+  }
+});
+</script>
+{% endblock %}

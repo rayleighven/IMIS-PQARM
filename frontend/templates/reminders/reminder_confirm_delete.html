@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+
+{% block title %}Delete Reminder - Reminders{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-2">
+  <div class="row justify-content-center">
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+          <h1 class="h5 fw-bold mb-3">Delete this reminder?</h1>
+          <p class="text-secondary">
+            “{{ reminder.message }}” (due {{ reminder.remind_on|date:'Y-m-d' }}) will be permanently removed.
+          </p>
+          <form method="post">
+            {% csrf_token %}
+            <div class="d-flex gap-2 mt-4">
+              <button type="submit" class="btn btn-danger px-4">Delete Reminder</button>
+              <a href="{% url 'reminders:reminder_list' %}" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

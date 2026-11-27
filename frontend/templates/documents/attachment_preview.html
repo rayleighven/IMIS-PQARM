@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+
+{% block title %}Preview: {{ attachment.original_name }} - {{ document.reference_number }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3">
+  <!-- Top Action Toolbar (Hidden when printing) -->
+  <div class="card border-0 shadow-sm mb-3 no-print bg-white">
+    <div class="card-body p-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div class="d-flex align-items-center gap-2">
+        <a href="{% url 'documents:document_detail' document.pk %}" class="btn btn-outline-secondary btn-sm">
+          &larr; Back to {{ document.reference_number }}
+        </a>
+        <div class="vr mx-1"></div>
+        <div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-primary">Official Document</span>
+            <h1 class="h6 fw-bold mb-0 text-truncate" style="max-width: 450px;">{{ attachment.original_name }}</h1>
+          </div>
+          <small class="text-muted">
+            Uploaded by {{ attachment.uploaded_by.get_full_name|default:attachment.uploaded_by.username }} &middot;
+            {{ attachment.uploaded_at|date:"Y-m-d H:i" }}
+          </small>
+        </div>
+      </div>
+      <div class="d-flex gap-2 align-items-center">
+        <a href="{% url 'documents:document_attachment_download' attachment.pk %}" class="btn btn-outline-secondary btn-sm" title="Download raw file">
+          ⬇️ Download
+        </a>
+        <button type="button" class="btn btn-primary btn-sm px-4 fw-semibold" id="btnPrintUploadedDoc" onclick="printAttachmentFile();">
+          🖨️ Print Uploaded Document
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Document Preview Container -->
+  <div class="preview-shell">
+    {% include 'documents/includes/attachment_preview_content.html' %}
+  </div>
+</div>
+
+<script>
+function printAttachmentFile() {
+  {% if attachment.is_docx %}
+    // The Word document is rendered on this page, so printing the page
+    // prints the document itself (toolbar/navigation are hidden by print CSS).
+    window.print();
+  {% elif attachment.is_image %}
+    const img = document.getElementById('attachmentFileImg');
+    if (img && img.src) {
+      const win = window.open('', '_blank');
+      if (win) {
+        win.document.write('<!DOCTYPE html><html><head><title>{{ attachment.original_name|escapejs }}</title><style>@page{size:auto;margin:1cm;}body{margin:0;display:flex;justify-content:center;align-items:center;background:#fff;}img{max-width:100%;height:auto;}</style></head><body><img src="' + img.src + '" onload="window.print();" /></body></html>');
+        win.document.close();
+        return;
+      }
+    }
+  {% else %}
+    // Print PDFs and other files by opening them in a new tab.
+    // The browser's native viewer/print dialog handles this more
+    // reliably than printing from an inline <iframe> or <embed>.
+    const contentUrl = '{% url "documents:document_attachment_content" attachment.pk %}';
+    const win = window.open(contentUrl, '_blank');
+    if (win) {
+      win.focus();
+      win.onload = function () {
+        try { win.print(); } catch (e) { /* ignore */ }
+      };
+      setTimeout(function () {
+        try { win.print(); } catch (e) { /* ignore */ }
+      }, 1500);
+      return;
+    }
+  {% endif %}
+}
+</script>
+
+{% if auto_print %}
+<script>
+window.addEventListener('load', function() {
+  setTimeout(printAttachmentFile, 500);
+});
+</script>
+{% endif %}
+{% endblock %}

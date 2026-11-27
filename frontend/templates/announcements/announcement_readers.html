@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+
+{% block title %}Readers: {{ announcement.title }} - Announcements{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-2">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+    <div>
+      <h1 class="h4 fw-bold mb-1">Who Read This Announcement</h1>
+      <p class="text-muted small mb-0">
+        {{ announcement.title }} &middot; {{ readers|length }} of {{ total_users }} users have read it.
+      </p>
+    </div>
+    <a href="{% url 'announcements:announcement_detail' announcement.pk %}" class="btn btn-outline-secondary btn-sm">&larr; Back to Announcement</a>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">User</th>
+            <th>Username</th>
+            <th>Role</th>
+            <th>Read At</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for reader in readers %}
+            <tr>
+              <td class="ps-3 fw-semibold">{{ reader.user.get_full_name|default:reader.user.username }}</td>
+              <td>{{ reader.user.username }}</td>
+              <td><span class="badge badge-role-{{ reader.user.role }}">{{ reader.user.get_role_display }}</span></td>
+              <td class="text-nowrap">{{ reader.read_at|date:"Y-m-d H:i" }}</td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="4" class="text-center py-5 text-muted">No one has read this announcement yet.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+
+{% block title %}Delete Retention Policy - Compliance{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-2">
+  <div class="row justify-content-center">
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+          <h1 class="h5 fw-bold mb-3">Delete this retention policy?</h1>
+          <p class="text-secondary mb-0">
+            “{{ object.get_doc_type_display }}” ({{ object.retention_years }} year{{ object.retention_years|pluralize }})
+            will be removed. Documents already past retention will no longer have a defined disposal schedule.
+          </p>
+          <form method="post">
+            {% csrf_token %}
+            <div class="d-flex gap-2 mt-4">
+              <button type="submit" class="btn btn-danger px-4">Delete Policy</button>
+              <a href="{% url 'compliance:retention_list' %}" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

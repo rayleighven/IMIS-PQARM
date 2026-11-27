@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ announcement.title }} - Announcements{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-2">
+  <div class="mb-3">
+    <a href="{% url 'announcements:announcement_list' %}" class="btn btn-sm btn-outline-secondary">&larr; All Announcements</a>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-body p-3 p-md-4">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        {% if announcement.pinned %}<span class="badge bg-primary">📌 Pinned</span>{% endif %}
+        {% if announcement.is_approved %}
+          {% if user_read %}
+            <span class="badge bg-success">✓ Read</span>
+          {% else %}
+            <span class="badge bg-warning text-dark">Unread</span>
+          {% endif %}
+        {% endif %}
+        {% if announcement.is_archived %}<span class="badge bg-secondary">Archived</span>{% endif %}
+        {% if announcement.is_expired %}<span class="badge bg-dark">Expired</span>{% endif %}
+        {% if not announcement.is_approved %}<span class="badge bg-warning text-dark">Awaiting Head approval</span>{% endif %}
+      </div>
+
+      <h1 class="h4 fw-bold mb-3">{{ announcement.title }}</h1>
+
+      <p class="text-muted small mb-4">
+        Posted by {{ announcement.created_by.get_full_name|default:announcement.created_by.username }}
+        on {{ announcement.created_at|date:"Y-m-d" }}
+        &middot; Last updated {{ announcement.updated_at|date:"Y-m-d" }}
+        {% if announcement.expires_at %}
+          &middot; Expires {{ announcement.expires_at|date:"Y-m-d H:i" }}
+        {% else %}
+          &middot; No expiry
+        {% endif %}
+      </p>
+
+      <div class="fs-6 text-dark" style="white-space: pre-wrap;">{{ announcement.body }}</div>
+
+      {% if user_read %}
+        <p class="text-success small mt-4 mb-0">
+          ✓ You marked this as read on {{ user_read.read_at|date:"Y-m-d H:i" }}.
+        </p>
+      {% endif %}
+
+      {% if not announcement.is_approved %}
+        <div class="alert alert-warning mt-4 mb-0" role="status">This announcement is not visible to other staff until the Head approves it.</div>
+      {% endif %}
+
+      {% if can_edit or can_manage %}
+        <hr class="my-4">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          {% if can_edit %}<a href="{% url 'announcements:announcement_edit' announcement.pk %}" class="btn btn-sm btn-outline-primary">Edit Announcement</a>{% endif %}
+          {% if can_manage %}
+          <a href="{% url 'announcements:announcement_readers' announcement.pk %}" class="btn btn-sm btn-outline-info">
+            Who read this ({{ read_count }})
+          </a>
+          {% if not announcement.is_approved %}
+            <form method="post" action="{% url 'announcements:announcement_approve' announcement.pk %}">
+              {% csrf_token %}<button type="submit" class="btn btn-sm btn-success">Approve and publish</button>
+            </form>
+          {% endif %}
+          {% if announcement.is_archived %}
+            <form method="post" action="{% url 'announcements:announcement_unarchive' announcement.pk %}" class="d-inline">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-success">Unarchive</button>
+            </form>
+          {% else %}
+            <form method="post" action="{% url 'announcements:announcement_archive' announcement.pk %}" class="d-inline">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Archive this announcement?');">Archive</button>
+            </form>
+          {% endif %}
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

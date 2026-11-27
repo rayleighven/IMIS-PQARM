@@ -1,0 +1,142 @@
+{% extends 'base.html' %}
+
+{% block title %}Reminders - Office Document Records Management System{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-2">
+  <!-- Header & Actions -->
+  <div class="page-header">
+    <div>
+      <div class="page-kicker">Follow-ups</div>
+      <h1 class="h4 fw-bold mb-1">
+        Reminders
+        {% if reminder_count %}<span class="badge bg-danger ms-1">{{ reminder_count }}</span>{% endif %}
+      </h1>
+      <p class="text-muted small mb-0">
+        Live follow-ups from your documents and announcements, plus your own notes due today or earlier.
+      </p>
+    </div>
+    <div class="page-header-actions">
+      <a href="{% url 'reminders:reminder_create' %}" class="btn btn-primary btn-sm px-3 fw-semibold">
+        Add Personal Reminder
+      </a>
+    </div>
+  </div>
+
+  <!-- Automatic reminders (calculated live, never stored) -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white fw-semibold py-3">
+      Automatic Reminders <span class="badge bg-secondary ms-1">{{ automatic_reminders|length }}</span>
+    </div>
+    <div class="list-group list-group-flush">
+      {% for reminder in automatic_reminders %}
+        <div class="list-group-item px-3 px-md-4 py-3">
+          <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-2">
+            <div>
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <span class="fs-6">{{ reminder.icon }}</span>
+                {% if reminder.kind == 'overdue' %}
+                  <span class="badge bg-danger">Overdue</span>
+                {% elif reminder.kind == 'assigned' %}
+                  <span class="badge bg-primary">Assigned to you</span>
+                {% else %}
+                  <span class="badge bg-info text-dark">Unread announcement</span>
+                {% endif %}
+                {% if reminder.due_on %}
+                  <span class="text-muted small">Due {{ reminder.due_on|date:'Y-m-d' }}</span>
+                {% endif %}
+              </div>
+              <div class="fw-semibold">
+                <a href="{{ reminder.url }}" class="text-decoration-none link-dark">{{ reminder.title }}</a>
+              </div>
+              <div class="text-muted small">{{ reminder.message }}</div>
+            </div>
+            <a href="{{ reminder.url }}" class="btn btn-sm btn-outline-secondary">Open &rarr;</a>
+          </div>
+        </div>
+      {% empty %}
+        <div class="list-group-item px-3 px-md-4 py-4 text-center text-muted">
+          No automatic reminders right now.
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Personal reminders due today or earlier -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white fw-semibold py-3">
+      My Reminders (Due)
+      <span class="badge bg-secondary ms-1">{{ personal_reminders|length }}</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">Reminder</th>
+            <th>Related Document</th>
+            <th>Due On</th>
+            <th class="text-end pe-3">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for reminder in personal_reminders %}
+            <tr>
+              <td class="ps-3 fw-semibold">{{ reminder.message }}</td>
+              <td>
+                {% if reminder.document %}
+                  <a href="{% url 'documents:document_detail' reminder.document.pk %}" class="text-decoration-none small">
+                    {{ reminder.document.reference_number }}
+                  </a>
+                {% else %}
+                  <span class="text-muted small">&mdash;</span>
+                {% endif %}
+              </td>
+              <td class="text-nowrap small">{{ reminder.remind_on|date:'Y-m-d' }}</td>
+              <td class="text-end pe-3 text-nowrap">
+                <div class="btn-group btn-group-sm" role="group" aria-label="Reminder actions">
+                  <form method="post" action="{% url 'reminders:reminder_done' reminder.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-success">Done</button>
+                  </form>
+                  <a href="{% url 'reminders:reminder_edit' reminder.pk %}" class="btn btn-outline-secondary">Edit</a>
+                  <a href="{% url 'reminders:reminder_delete' reminder.pk %}" class="btn btn-outline-danger">Delete</a>
+                </div>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="4" class="text-center py-4 text-muted">No personal reminders are due yet.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Completed reminders stay visible but no longer count towards the badge -->
+  {% if completed_reminders %}
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-semibold py-3">Completed Reminders</div>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <tbody>
+            {% for reminder in completed_reminders %}
+              <tr class="text-muted">
+                <td class="ps-3"><s>{{ reminder.message }}</s></td>
+                <td class="text-nowrap small">Due {{ reminder.remind_on|date:'Y-m-d' }}</td>
+                <td class="text-end pe-3 text-nowrap">
+                  <form method="post" action="{% url 'reminders:reminder_done' reminder.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">Undo</button>
+                  </form>
+                  <a href="{% url 'reminders:reminder_delete' reminder.pk %}" class="btn btn-sm btn-outline-danger">Delete</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
