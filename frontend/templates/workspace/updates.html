@@ -1,0 +1,14 @@
+<div class="timeline">
+{% for update in updates %}
+<div class="timeline-entry">
+<strong>{{ update.actor.get_full_name|default:update.actor.username }}</strong>
+{% if update.new_status %}
+<span class="pq-pill ms-2">{{ update.new_status }}</span>
+{% endif %}
+<p>{{ update.note }}</p>
+<small>{{ update.created_at|date:'M j, Y · g:i A' }}</small>
+</div>
+{% empty %}
+<div class="empty-state">No updates recorded yet.</div>
+{% endfor %}
+</div>

@@ -1,0 +1,55 @@
+{% extends 'base.html' %}{% block title %}Activities & projects · PQARM IMIS{% endblock %}{% block content %}
+<div class="page-heading">
+<div>
+<div class="page-eyebrow">OPERATIONS</div>
+<h1>Activities & projects</h1>
+<p>Plan work, monitor target dates and verify accomplishments.</p>
+</div>
+{% if not user.is_paascu %}
+<a class="btn btn-primary" href="{% url 'activities:create' %}">Plan an activity</a>
+{% endif %}
+</div>
+<div class="pq-panel">
+{% include 'workspace/filters.html' %}
+<div class="table-responsive">
+<table class="table">
+<thead>
+<tr>
+<th>Activity / project</th>
+<th>Personnel</th>
+<th>Target date</th>
+<th>Status</th>
+<th>Priority</th>
+</tr>
+</thead>
+<tbody>
+{% for activity in object_list %}
+<tr>
+<td>
+<a href="{% url 'activities:detail' activity.pk %}">{{ activity.title }}</a>
+<span class="subline">
+{% if activity.parent %}Task · {{ activity.parent.title }}{% else %}{{ activity.get_category_display }}{% endif %}{% if activity.office %} · {{ activity.office.code }}{% endif %}
+</span>
+</td>
+<td>
+{% for person in activity.assignees.all %}{{ person.get_full_name|default:person.username }}{% if not forloop.last %}, {% endif %}{% endfor %}
+</td>
+<td>{{ activity.due_date|date:'M j, Y' }}</td>
+<td>
+<span class="pq-pill{% if activity.is_overdue %} overdue{% endif %}">{{ activity.get_status_display }}{% if activity.is_overdue %} · Overdue{% endif %}
+</span>
+</td>
+<td>{{ activity.get_priority_display }}</td>
+</tr>
+{% empty %}
+<tr>
+<td colspan="5" class="empty-state">
+<strong>No activities yet</strong>Create an activity or wait for an assignment from the Director.</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% include 'workspace/pagination.html' %}
+</div>
+{% endblock %}

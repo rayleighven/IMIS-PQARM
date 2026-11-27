@@ -1,0 +1,68 @@
+{% extends 'base.html' %}{% block title %}DCR-{{ object.pk }} · PQARM IMIS{% endblock %}{% block content %}
+<div class="page-heading">
+<div>
+<div class="page-eyebrow">CHANGE REQUEST · DCR-{{ object.pk|stringformat:'04d' }}</div>
+<h1>{{ object.title }}</h1>
+<p>{{ object.office }} · Received {{ object.received_on|date:'M j, Y' }}</p>
+</div>
+<a class="btn btn-outline-secondary" href="{% url 'documents:request_list' %}">Control log</a>
+</div>
+<div class="details-grid">
+<div>
+<section class="pq-panel mb-4">
+<div class="detail-body">
+<dl class="detail-meta">
+<div>
+<dt>Status</dt>
+<dd>{{ object.get_status_display }}</dd>
+</div>
+<div>
+<dt>Controller</dt>
+<dd>{{ object.controller|default:'Awaiting assignment' }}</dd>
+</div>
+<div>
+<dt>Target date</dt>
+<dd>{{ object.due_date|date:'F j, Y'|default:'Not set' }}</dd>
+</div>
+<div>
+<dt>Completed</dt>
+<dd>{{ object.completed_at|date:'M j, Y · g:i A'|default:'Not completed' }}</dd>
+</div>
+</dl>
+<h2>Requested change</h2>
+<p>{{ object.description|linebreaksbr }}</p>
+{% if object.document %}
+<p>Document: <a href="{% url 'documents:versions' object.document_id %}">{{ object.document }}</a>
+</p>
+{% endif %}{% if object.resulting_version %}
+<p>Released revision: <strong>{{ object.resulting_version }}</strong>
+</p>
+{% endif %}
+</div>
+</section>
+<section class="pq-panel">
+<div class="panel-header">
+<h2>Request history</h2>
+</div>
+{% include 'workspace/updates.html' %}
+</section>
+</div>
+<section class="pq-panel align-self-start">
+<div class="panel-header">
+<h2>Process request</h2>
+</div>
+<div class="detail-body">
+{% if transition_form.fields.status.choices %}
+<form method="post" action="{% url 'documents:request_transition' object.pk %}">
+{% csrf_token %}{% include 'workspace/fields.html' with form=transition_form %}
+<button class="btn btn-primary">Record update</button>
+</form>
+{% else %}
+<p class="text-muted">
+{% if object.status == 'received' %}The Director will assign a document controller.{% elif object.status == 'completed' %}This request is complete. Its history is retained for traceability.{% else %}No request actions are currently available to your role.{% endif %}
+</p>
+{% endif %}
+</div>
+</section>
+</div>
+{% endblock %}

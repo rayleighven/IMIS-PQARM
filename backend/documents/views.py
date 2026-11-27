@@ -25,7 +25,7 @@ from auditlog.models import ActivityLog
 from auditlog.services import log_action
 
 from .forms import AssignmentForm, AttachmentForm, DocumentForm, StatusUpdateForm
-from .models import Document, DocumentAttachment, DocumentHistory
+from .models import Document, DocumentAttachment, DocumentHistory, DocumentVersion
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -154,8 +154,8 @@ class DocumentDetailView(LoginRequiredMixin, DocumentVisibilityMixin, DetailView
         context = super().get_context_data(**kwargs)
         document = self.object
         context['history'] = document.history.select_related('changed_by')
-        context['attachments'] = document.attachments.select_related('uploaded_by')
-        context['primary_attachment'] = document.attachments.select_related('uploaded_by').first()
+        context['attachments'] = document.attachments.visible_for_user(self.request.user).select_related('uploaded_by')
+        context['primary_attachment'] = document.attachments.visible_for_user(self.request.user).select_related('uploaded_by').first()
         context['status_form'] = StatusUpdateForm(initial={'status': document.status})
         context['attachment_form'] = AttachmentForm()
         context['is_head'] = self.request.user.is_head
@@ -173,6 +173,16 @@ def save_document_attachment(request, document, upload):
         file=upload,
     )
     attachment.save()
+    if not document.versions.exists():
+        released = request.user.is_director
+        version = DocumentVersion.objects.create(document=document, attachment=attachment,
+            revision='00', change_summary='Initial registered document.', created_by=request.user,
+            status='effective' if released else 'review', approved_by=request.user if released else None,
+            approved_on=timezone.localdate() if released else None,
+            effective_on=timezone.localdate() if released else None)
+        if released:
+            document.current_version = version
+            document.save(update_fields=['current_version'])
     DocumentHistory.objects.create(
         document=document, action=DocumentHistory.ACTION_ATTACHMENT_ADDED,
         new_value=attachment.original_name, changed_by=request.user,
@@ -183,7 +193,9 @@ def save_document_attachment(request, document, upload):
     )
 
 
-class DocumentCreateView(LoginRequiredMixin, CreateView):
+class DocumentCreateView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
+    allowed_roles = [User.ROLE_HEAD, User.ROLE_SECRETARY, User.ROLE_ISO]
+
     """
     Creates a new document record.
     Generates reference number safely inside transaction.atomic() to ensure uniqueness.
@@ -256,6 +268,9 @@ class DocumentApproveView(LoginRequiredMixin, RoleRequiredMixin, View):
 
     def post(self, request, pk, *args, **kwargs):
         document = get_object_or_404(Document.objects.active(), pk=pk, is_approved=False)
+        if document.versions.exists():
+            messages.info(request, 'Review the controlled revision and record its approval and effectivity dates.')
+            return redirect('documents:versions', pk=pk)
         document.is_approved = True
         document.approved_by = request.user
         document.approved_at = timezone.now()
@@ -268,7 +283,9 @@ class DocumentApproveView(LoginRequiredMixin, RoleRequiredMixin, View):
         return redirect('documents:document_detail', pk=document.pk)
 
 
-class DocumentUpdateView(LoginRequiredMixin, DocumentVisibilityMixin, UpdateView):
+class DocumentUpdateView(LoginRequiredMixin, RoleRequiredMixin, DocumentVisibilityMixin, UpdateView):
+    allowed_roles = [User.ROLE_HEAD, User.ROLE_SECRETARY, User.ROLE_ISO]
+
     """Modifies an existing document record."""
     model = Document
     form_class = DocumentForm
@@ -280,6 +297,9 @@ class DocumentUpdateView(LoginRequiredMixin, DocumentVisibilityMixin, UpdateView
         return kwargs
 
     def form_valid(self, form):
+        if self.object.current_version_id and form.cleaned_data.get('attachment'):
+            form.add_error('attachment', 'Prepare a new controlled revision instead of replacing an approved file.')
+            return self.form_invalid(form)
         # Form validation already mutated self.object, so read the old value
         # from the database to keep the audit detail truthful.
         old_title = Document.objects.values_list('title', flat=True).get(pk=self.object.pk)
@@ -454,6 +474,9 @@ class DocumentAttachmentUploadView(LoginRequiredMixin, RoleRequiredMixin, Docume
 
     def post(self, request, pk, *args, **kwargs):
         document = get_object_or_404(self.get_queryset(), pk=pk)
+        if document.current_version_id:
+            messages.info(request, 'Use revision history to prepare a new version. The released file is retained.')
+            return redirect('documents:versions', pk=pk)
         form = AttachmentForm(request.POST, request.FILES)
         if form.is_valid():
             attachment = form.save(commit=False)
@@ -479,7 +502,7 @@ class DocumentAttachmentUploadView(LoginRequiredMixin, RoleRequiredMixin, Docume
 class DocumentAttachmentDownloadView(LoginRequiredMixin, View):
     def get(self, request, pk, *args, **kwargs):
         attachment = get_object_or_404(
-            DocumentAttachment.objects.select_related('document'), pk=pk,
+            DocumentAttachment.objects.visible_for_user(request.user).select_related('document'), pk=pk,
         )
         if not Document.objects.visible_for_user(request.user).filter(
             pk=attachment.document_id, is_deleted=False,
@@ -498,7 +521,7 @@ class DocumentAttachmentContentView(LoginRequiredMixin, View):
     """Serve attachment inline for in-browser preview inside frames or tabs."""
     def get(self, request, pk, *args, **kwargs):
         attachment = get_object_or_404(
-            DocumentAttachment.objects.select_related('document'), pk=pk,
+            DocumentAttachment.objects.visible_for_user(request.user).select_related('document'), pk=pk,
         )
         if not Document.objects.visible_for_user(request.user).filter(
             pk=attachment.document_id, is_deleted=False,
@@ -562,7 +585,7 @@ class DocumentAttachmentPreviewView(LoginRequiredMixin, View):
     """
     def get(self, request, pk, *args, **kwargs):
         attachment = get_object_or_404(
-            DocumentAttachment.objects.select_related('document'), pk=pk,
+            DocumentAttachment.objects.visible_for_user(request.user).select_related('document'), pk=pk,
         )
         if not Document.objects.visible_for_user(request.user).filter(
             pk=attachment.document_id, is_deleted=False,

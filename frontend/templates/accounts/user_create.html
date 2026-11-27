@@ -1,22 +1,27 @@
 {% extends 'base.html' %}
 
-{% block title %}Register New User - Office Document Records Management System{% endblock %}
+{% block title %}Create account · PQARM IMIS{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center py-3">
   <div class="col-12 col-md-8 col-lg-6">
     <div class="card border-0 shadow-sm">
       <div class="card-header bg-white border-bottom py-3">
-        <h2 class="h5 fw-bold mb-0">Register New Office User</h2>
+        <h2 class="h5 fw-bold mb-0">Create an office account</h2>
       </div>
       <div class="card-body p-4">
         <p class="text-muted small mb-3">
-          Create an office account for staff members. The user will be assigned the selected role and will be required to acknowledge the privacy compliance policy upon first sign-in.
+          Enter the user's details and role. IMIS will generate a temporary password and email the sign-in details directly to their office email. The user must choose a personal password on first sign-in.
         </p>
+
+        {% if email_setup_issue %}
+          <div class="alert alert-warning small" role="alert">{{ email_setup_issue }} Account creation will be available after email is configured.</div>
+        {% endif %}
 
         {% if form.errors %}
           <div class="alert alert-danger py-2 small" role="alert">
             Please resolve the validation errors below.
+            {{ form.non_field_errors }}
           </div>
         {% endif %}
 
@@ -54,6 +59,7 @@
             {% if form.email.errors %}
               <div class="text-danger small mt-1">{{ form.email.errors.0 }}</div>
             {% endif %}
+            <div class="form-text small">{{ form.email.help_text }}</div>
           </div>
 
           <div class="mb-3">
@@ -63,30 +69,17 @@
               <div class="text-danger small mt-1">{{ form.role.errors.0 }}</div>
             {% endif %}
             <div class="form-text small">
-              <strong>Head:</strong> Full access, delete, and approval | <strong>Secretary:</strong> Create, view, and update records | <strong>Staff:</strong> Create, view, and update records.
+              The selected role determines the user's sidebar and access to PQARM records and workflows.
             </div>
           </div>
 
-          <div class="mb-3">
-            <label for="id_temporary_password" class="form-label small fw-semibold">Temporary Password</label>
-            {{ form.temporary_password }}
-            {% if form.temporary_password.errors %}
-              <div class="text-danger small mt-1">{{ form.temporary_password.errors.0 }}</div>
-            {% endif %}
-            <div class="form-text small">{{ form.temporary_password.help_text }}</div>
-          </div>
-
-          <div class="mb-4">
-            <label for="id_confirm_password" class="form-label small fw-semibold">Confirm Temporary Password</label>
-            {{ form.confirm_password }}
-            {% if form.confirm_password.errors %}
-              <div class="text-danger small mt-1">{{ form.confirm_password.errors.0 }}</div>
-            {% endif %}
+          <div class="alert alert-info small mb-4">
+            Temporary passwords expire after 24 hours. Passwords are never displayed to the Director.
           </div>
 
           <div class="d-flex justify-content-between align-items-center">
             <a href="{% url 'accounts:user_list' %}" class="btn btn-outline-secondary btn-sm px-3">Cancel</a>
-            <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold">Create Account</button>
+            <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold"{% if email_setup_issue %} disabled{% endif %}>Create account &amp; email user</button>
           </div>
         </form>
       </div>

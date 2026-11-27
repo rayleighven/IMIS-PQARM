@@ -53,6 +53,11 @@ class ActivityLog(models.Model):
         (ACTION_ANNOUNCEMENT_APPROVE, 'Announcement approved'),
     ]
 
+    ACTION_CHOICES += [(key, label) for key, label in [
+        ('office_updated', 'Office directory updated'), ('activity_updated', 'Activity updated'),
+        ('request_updated', 'Document request updated'), ('version_updated', 'Document version updated'),
+        ('audit_updated', 'Internal audit updated')]]
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

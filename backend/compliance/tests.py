@@ -26,15 +26,15 @@ class ComplianceTestBase(TestCase):
         self.today = timezone.localdate()
 
         self.head = User.objects.create_user(
-            username='cp_head', password='Password123',
+            username='cp_head', password='Password123!',
             role=User.ROLE_HEAD, privacy_accepted_at=self.now,
         )
         self.secretary = User.objects.create_user(
-            username='cp_secretary', password='Password123',
+            username='cp_secretary', password='Password123!',
             role=User.ROLE_SECRETARY, privacy_accepted_at=self.now,
         )
         self.staff = User.objects.create_user(
-            username='cp_staff', password='Password123',
+            username='cp_staff', password='Password123!',
             role=User.ROLE_STAFF, privacy_accepted_at=self.now,
         )
 
@@ -232,7 +232,8 @@ class RetentionDisposalTests(ComplianceTestBase):
         ref = self.eligible.reference_number
         self.assertTrue(os.path.exists(self.attachment_path))
 
-        response = self.client.post(reverse('compliance:retention_dispose', args=[self.eligible.pk]))
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse('compliance:retention_dispose', args=[self.eligible.pk]))
         self.assertEqual(response.status_code, 302)
 
         # Record gone.
@@ -314,7 +315,7 @@ class BreachIncidentTests(ComplianceTestBase):
         expected = timezone.datetime.combine(
             discovered, timezone.datetime.min.time()
         ) + timezone.timedelta(hours=72)
-        self.assertEqual(breach.notification_deadline, expected)
+        self.assertEqual(breach.notification_deadline, timezone.make_aware(expected))
 
     def test_npc_notification_overdue_highlight(self):
         # Discovered 4 days ago, NPC not notified -> overdue.

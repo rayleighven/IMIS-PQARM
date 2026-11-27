@@ -1,0 +1,54 @@
+{% extends 'base.html' %}{% block title %}Corrective actions · PQARM IMIS{% endblock %}{% block content %}
+<div class="page-heading">
+<div>
+<div class="page-eyebrow">FOLLOW-UP & VERIFICATION</div>
+<h1>Corrective actions</h1>
+<p>Action plans, assigned owners, evidence and target dates.</p>
+</div>
+<div class="button-row">
+<a class="btn btn-outline-secondary" href="{% url 'workspace:reports' %}?dataset=actions">Export actions</a>
+{% if user.is_director or user.is_iso %}
+<a class="btn btn-primary" href="{% url 'internalaudit:action_create' %}">Assign action</a>
+{% endif %}
+</div>
+</div>
+<div class="pq-panel">
+<div class="filter-bar">
+<a href="{% url 'internalaudit:actions' %}" class="btn btn-outline-secondary">All authorized actions</a>
+<a href="?overdue=1" class="btn btn-outline-secondary">Overdue only</a>
+</div>
+<div class="table-responsive">
+<table class="table">
+<thead>
+<tr>
+<th>Action plan</th>
+<th>Owner</th>
+<th>Target</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+{% for action in object_list %}
+<tr>
+<td>
+<a href="{% url 'internalaudit:action_detail' action.pk %}">{{ action.plan|truncatechars:100 }}</a>
+<span class="subline">CA-{{ action.pk|stringformat:'04d' }}</span>
+</td>
+<td>{{ action.owner }}</td>
+<td>{{ action.due_date|date:'M j, Y' }}</td>
+<td>
+<span class="pq-pill{% if action.is_overdue %} overdue{% endif %}">{{ action.get_status_display }}{% if action.is_overdue %} · Overdue{% endif %}
+</span>
+</td>
+</tr>
+{% empty %}
+<tr>
+<td colspan="4" class="empty-state">No corrective actions in your current access scope.</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% include 'workspace/pagination.html' %}
+</div>
+{% endblock %}

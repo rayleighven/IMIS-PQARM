@@ -1,0 +1,63 @@
+{% extends 'base.html' %}{% block title %}Document masterlist · PQARM IMIS{% endblock %}{% block content %}
+<div class="page-heading">
+<div>
+<div class="page-eyebrow">DOCUMENT CONTROL</div>
+<h1>Document masterlist</h1>
+<p>Controlled records, responsible offices and current approved revisions.</p>
+</div>
+<div class="button-row">
+<a class="btn btn-outline-secondary" href="{% url 'workspace:reports' %}?dataset=documents">Export masterlist</a>
+{% if not user.is_paascu %}
+<a class="btn btn-primary" href="{% url 'documents:document_create' %}">Register document</a>
+{% endif %}
+</div>
+</div>
+<div class="pq-panel">
+{% include 'workspace/filters.html' %}
+<div class="table-responsive">
+<table class="table">
+<thead>
+<tr>
+<th>Code / title</th>
+<th>Office</th>
+<th>Type</th>
+<th>Revision</th>
+<th>Approved</th>
+<th>Effective</th>
+<th>
+</th>
+</tr>
+</thead>
+<tbody>
+{% for doc in object_list %}
+<tr>
+<td>
+<a href="{% url 'documents:document_detail' doc.pk %}">{{ doc.controlled_code|default:doc.reference_number }}</a>
+<span class="subline">{{ doc.title }}</span>
+</td>
+<td>{{ doc.office.code|default:'—' }}</td>
+<td>{{ doc.get_doc_type_display }}</td>
+<td>
+{% if doc.current_version %}
+<span class="pq-pill">{{ doc.current_version.revision }}</span>
+{% else %}
+<span class="pq-pill neutral">No effective revision</span>
+{% endif %}
+</td>
+<td>{{ doc.current_version.approved_on|date:'M j, Y'|default:'—' }}</td>
+<td>{{ doc.current_version.effective_on|date:'M j, Y'|default:'—' }}</td>
+<td>
+<a href="{% url 'documents:versions' doc.pk %}">Versions</a>
+</td>
+</tr>
+{% empty %}
+<tr>
+<td colspan="7" class="empty-state">No authorized records match this search.</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% include 'workspace/pagination.html' %}
+</div>
+{% endblock %}

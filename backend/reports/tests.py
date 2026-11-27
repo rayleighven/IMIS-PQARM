@@ -22,19 +22,19 @@ class ReportTestBase(TestCase):
         self.today = timezone.localdate()
 
         self.head = User.objects.create_user(
-            username='rp_head', password='Password123',
+            username='rp_head', password='Password123!',
             role=User.ROLE_HEAD, privacy_accepted_at=self.now,
         )
         self.secretary = User.objects.create_user(
-            username='rp_secretary', password='Password123',
+            username='rp_secretary', password='Password123!',
             role=User.ROLE_SECRETARY, privacy_accepted_at=self.now,
         )
         self.staff_a = User.objects.create_user(
-            username='rp_staff_a', password='Password123',
+            username='rp_staff_a', password='Password123!',
             role=User.ROLE_STAFF, privacy_accepted_at=self.now,
         )
         self.staff_b = User.objects.create_user(
-            username='rp_staff_b', password='Password123',
+            username='rp_staff_b', password='Password123!',
             role=User.ROLE_STAFF, privacy_accepted_at=self.now,
         )
 
@@ -111,8 +111,8 @@ class ReportPageTests(ReportTestBase):
 
         by_status = next(r for r in response.context['reports'] if r['key'] == 'documents_by_status')
         counts = {label: value for label, value in by_status['rows'] if label != 'Total'}
-        self.assertEqual(counts.get('Received'), 1)
-        self.assertEqual(counts.get('In Progress'), 2)  # current + old overdue assignment
+        self.assertEqual(counts.get('Pending'), 1)
+        self.assertEqual(counts.get('Processing'), 2)  # current + old overdue assignment
         self.assertEqual(counts.get('Completed'), 1)
         self.assertEqual(sum(counts.values()), 4)
         self.assertNotIn('Staff B Completed Memo', str(by_status['rows']))
@@ -131,8 +131,8 @@ class ReportPageTests(ReportTestBase):
 
         by_status = next(r for r in response.context['reports'] if r['key'] == 'documents_by_status')
         counts = {label: value for label, value in by_status['rows'] if label != 'Total'}
-        self.assertEqual(counts.get('Received'), 1)
-        self.assertEqual(counts.get('In Progress'), 2)
+        self.assertEqual(counts.get('Pending'), 1)
+        self.assertEqual(counts.get('Processing'), 2)
         self.assertEqual(counts.get('Completed'), 3)
         self.assertEqual(sum(counts.values()), 6)
         self.assertNotContains(response, 'Deleted Record')
@@ -178,8 +178,8 @@ class ReportExportTests(ReportTestBase):
         self.assertEqual(rows[3][1], self.staff_a.username)
         self.assertEqual(rows[5], ['Status', 'Documents'])
         data = {label: value for label, value in rows[6:] if label != 'Total'}
-        self.assertEqual(data.get('Received'), 1)
-        self.assertEqual(data.get('In Progress'), 2)
+        self.assertEqual(data.get('Pending'), 1)
+        self.assertEqual(data.get('Processing'), 2)
         total_value = next(value for label, value in table['rows'] if label == 'Total')
         self.assertEqual(sum(data.values()), total_value)
 
@@ -211,7 +211,7 @@ class ReportExportTests(ReportTestBase):
         rows = self.xlsx_rows(response)
         data = {label: value for label, value in rows[6:] if label != 'Total'}
         table_counts = {label: value for label, value in table['rows'] if label != 'Total'}
-        self.assertEqual(data.get('In Progress'), table_counts.get('In Progress'))
+        self.assertEqual(data.get('Processing'), table_counts.get('Processing'))
         self.assertEqual(data, table_counts)
 
     def test_overdue_report_includes_only_current_overdue(self):

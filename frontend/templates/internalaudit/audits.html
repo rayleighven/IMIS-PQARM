@@ -1,0 +1,48 @@
+{% extends 'base.html' %}{% block title %}Internal audits · PQARM IMIS{% endblock %}{% block content %}
+<div class="page-heading">
+<div>
+<div class="page-eyebrow">ISO ASSURANCE</div>
+<h1>Internal audits</h1>
+<p>Audit scope, responsible offices and findings.</p>
+</div>
+<div class="button-row">
+<a class="btn btn-outline-secondary" href="{% url 'internalaudit:findings' %}">View findings</a>
+<a class="btn btn-primary" href="{% url 'internalaudit:audit_create' %}">Register audit</a>
+</div>
+</div>
+<div class="pq-panel">
+{% include 'workspace/filters.html' %}
+<div class="table-responsive">
+<table class="table">
+<thead>
+<tr>
+<th>Audit reference</th>
+<th>Title</th>
+<th>Audited office</th>
+<th>Date</th>
+<th>
+</th>
+</tr>
+</thead>
+<tbody>
+{% for audit in object_list %}
+<tr>
+<td>{{ audit.reference }}</td>
+<td>{{ audit.title }}</td>
+<td>{{ audit.office.code }}</td>
+<td>{{ audit.audit_date|date:'M j, Y' }}</td>
+<td>
+<a href="{% url 'internalaudit:finding_create' %}?audit={{ audit.pk }}">Record finding</a>
+</td>
+</tr>
+{% empty %}
+<tr>
+<td colspan="5" class="empty-state">Register an audit to begin recording findings and corrective actions.</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% include 'workspace/pagination.html' %}
+</div>
+{% endblock %}

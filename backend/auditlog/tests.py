@@ -22,7 +22,7 @@ class ActivityLogServiceTests(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(
-            username='log_user', password='Password123',
+            username='log_user', password='Password123!',
             role=User.ROLE_HEAD, privacy_accepted_at=timezone.now(),
         )
 
@@ -65,17 +65,17 @@ class AuthLoggingTests(TestCase):
 
     def setUp(self):
         self.head = User.objects.create_user(
-            username='auth_head', password='Password123',
+            username='auth_head', password='Password123!',
             role=User.ROLE_HEAD, privacy_accepted_at=timezone.now(),
         )
         self.staff = User.objects.create_user(
-            username='auth_staff', password='Password123',
+            username='auth_staff', password='Password123!',
             role=User.ROLE_STAFF, privacy_accepted_at=timezone.now(),
         )
 
     def test_successful_login_and_logout_are_logged(self):
         login = self.client.post(reverse('accounts:login'), {
-            'username': 'auth_head', 'password': 'Password123',
+            'username': 'auth_head', 'password': 'Password123!',
         })
         self.assertEqual(login.status_code, 302)
         login_log = ActivityLog.objects.get(action=ActivityLog.ACTION_LOGIN)
@@ -89,7 +89,7 @@ class AuthLoggingTests(TestCase):
 
     def test_failed_login_logs_username_only(self):
         response = self.client.post(reverse('accounts:login'), {
-            'username': 'auth_head', 'password': 'WrongPass123',
+            'username': 'auth_head', 'password': 'WrongPass123!',
         })
         self.assertEqual(response.status_code, 200)
         failed = ActivityLog.objects.get(action=ActivityLog.ACTION_LOGIN_FAILED)
@@ -97,7 +97,7 @@ class AuthLoggingTests(TestCase):
         self.assertEqual(failed.target_type, 'username')
         self.assertEqual(failed.target_repr, 'auth_head')
         self.assertEqual(failed.ip_address, '127.0.0.1')
-        self.assertNotIn('WrongPass123', failed.details)
+        self.assertNotIn('WrongPass123!', failed.details)
 
     def test_user_create_edit_deactivate_and_password_reset_are_logged(self):
         self.client.force_login(self.head)
@@ -105,7 +105,6 @@ class AuthLoggingTests(TestCase):
         create_response = self.client.post(reverse('accounts:user_create'), {
             'username': 'new_staff', 'first_name': 'New', 'last_name': 'Staff',
             'email': 'new.staff@example.com', 'role': User.ROLE_STAFF,
-            'temporary_password': 'TempPass123', 'confirm_password': 'TempPass123',
         })
         self.assertEqual(create_response.status_code, 302)
         created = User.objects.get(username='new_staff')
@@ -123,6 +122,15 @@ class AuthLoggingTests(TestCase):
             action=ActivityLog.ACTION_USER_EDIT, user=self.head,
         ).exists())
 
+        reset_response = self.client.post(
+            reverse('accounts:user_reset_password', args=[self.staff.pk]),
+        )
+        self.assertEqual(reset_response.status_code, 302)
+        reset_log = ActivityLog.objects.get(action=ActivityLog.ACTION_PASSWORD_RESET)
+        self.assertEqual(reset_log.user, self.head)
+        self.staff.refresh_from_db()
+        self.assertEqual(reset_log.target_repr, str(self.staff))
+
         deactivate_response = self.client.post(
             reverse('accounts:user_toggle_active', args=[self.staff.pk]),
         )
@@ -131,22 +139,12 @@ class AuthLoggingTests(TestCase):
             action=ActivityLog.ACTION_USER_DEACTIVATE, user=self.head,
         ).exists())
 
-        reset_response = self.client.post(
-            reverse('accounts:user_reset_password', args=[self.staff.pk]),
-            {'new_password': 'BrandNew123', 'confirm_password': 'BrandNew123'},
-        )
-        self.assertEqual(reset_response.status_code, 302)
-        reset_log = ActivityLog.objects.get(action=ActivityLog.ACTION_PASSWORD_RESET)
-        self.assertEqual(reset_log.user, self.head)
-        self.staff.refresh_from_db()
-        self.assertEqual(reset_log.target_repr, str(self.staff))
-
     def test_self_service_password_change_is_logged(self):
         self.client.force_login(self.staff)
         response = self.client.post(reverse('accounts:password_change'), {
-            'old_password': 'Password123',
-            'new_password1': 'AnotherPass123',
-            'new_password2': 'AnotherPass123',
+            'old_password': 'Password123!',
+            'new_password1': 'AnotherPass123!',
+            'new_password2': 'AnotherPass123!',
         })
         self.assertEqual(response.status_code, 302)
         self.assertTrue(ActivityLog.objects.filter(
@@ -160,11 +158,11 @@ class DocumentLoggingTests(TestCase):
 
     def setUp(self):
         self.head = User.objects.create_user(
-            username='doc_head', password='Password123',
+            username='doc_head', password='Password123!',
             role=User.ROLE_HEAD, privacy_accepted_at=timezone.now(),
         )
         self.staff = User.objects.create_user(
-            username='doc_staff', password='Password123',
+            username='doc_staff', password='Password123!',
             role=User.ROLE_STAFF, privacy_accepted_at=timezone.now(),
         )
         self.document = Document.objects.create(
@@ -248,7 +246,7 @@ class AnnouncementLoggingTests(TestCase):
 
     def setUp(self):
         self.secretary = User.objects.create_user(
-            username='log_secretary', password='Password123',
+            username='log_secretary', password='Password123!',
             role=User.ROLE_SECRETARY, privacy_accepted_at=timezone.now(),
         )
         self.announcement = Announcement.objects.create(
@@ -274,12 +272,14 @@ class AnnouncementLoggingTests(TestCase):
             action=ActivityLog.ACTION_ANNOUNCEMENT_EDIT, user=self.secretary,
         ).exists())
 
+        self.head = User.objects.create_user('log_director', password='ValidPassword123!', role=User.ROLE_HEAD, privacy_accepted_at=timezone.now())
+        self.client.force_login(self.head)
         archived = self.client.post(
             reverse('announcements:announcement_archive', args=[self.announcement.pk]),
         )
         self.assertEqual(archived.status_code, 302)
         archive_log = ActivityLog.objects.get(action=ActivityLog.ACTION_ANNOUNCEMENT_ARCHIVE)
-        self.assertEqual(archive_log.user, self.secretary)
+        self.assertEqual(archive_log.user, self.head)
         self.assertIn('Edited Notice', archive_log.target_repr)
 
 
@@ -288,15 +288,15 @@ class ActivityLogPageTests(TestCase):
 
     def setUp(self):
         self.head = User.objects.create_user(
-            username='page_head', password='Password123',
+            username='page_head', password='Password123!',
             role=User.ROLE_HEAD, privacy_accepted_at=timezone.now(),
         )
         self.secretary = User.objects.create_user(
-            username='page_secretary', password='Password123',
+            username='page_secretary', password='Password123!',
             role=User.ROLE_SECRETARY, privacy_accepted_at=timezone.now(),
         )
         self.staff = User.objects.create_user(
-            username='page_staff', password='Password123',
+            username='page_staff', password='Password123!',
             role=User.ROLE_STAFF, privacy_accepted_at=timezone.now(),
         )
         self.head_log = log_action(self.head, ActivityLog.ACTION_USER_CREATE, self.staff, 'Created staff.')
@@ -308,12 +308,14 @@ class ActivityLogPageTests(TestCase):
             self.client.get(reverse('auditlog:activity_log_list')).status_code, 403,
         )
 
+        self.client.force_login(self.secretary)
+        self.assertEqual(self.client.get(reverse('auditlog:activity_log_list')).status_code, 403)
         self.client.logout()
         anonymous = self.client.get(reverse('auditlog:activity_log_list'))
         self.assertEqual(anonymous.status_code, 302)
         self.assertIn('/accounts/login/', anonymous.url)
 
-        for manager in [self.head, self.secretary]:
+        for manager in [self.head]:
             self.client.force_login(manager)
             response = self.client.get(reverse('auditlog:activity_log_list'))
             self.assertEqual(response.status_code, 200)

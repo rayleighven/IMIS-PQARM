@@ -1,153 +1,106 @@
-# Office Document Records Management System
+# PQARM Integrated Management Information System
 
-A localized, offline-first Office Document Records Management System built for a 4-user office. The system tracks incoming and outgoing documents, announcements, reminders, a dashboard, reports, an activity log, and privacy compliance features.
+A local Django management system for PQARM at Holy Name University. This project uses **port 8081 only** and its own PostgreSQL database. Other projects, services and databases are outside this checkout's scope.
 
-## Architecture & Tech Stack
+## Implemented first phase
 
-- **Backend:** Python 3.12+ / Django 5.2 (Current LTS)
-- **Database:** PostgreSQL (with `psycopg` v3)
-- **Frontend:** Django Templates with local Bootstrap 5 and Chart.js (No external CDNs; runs completely offline)
-- **Static Assets:** WhiteNoise compressed static delivery
-- **Production WSGI:** Waitress (optimized for Windows server environments)
-- **Exports:** openpyxl (Excel) and ReportLab (PDF)
+- Director: office overview, review queue, document approvals, personnel administration, reports and audit oversight.
+- Secretary: office directory, document registration, masterlist, change-request intake and assigned administrative activities.
+- ISO Staff: controlled-document revisions, assigned change requests, internal audits, findings, root-cause analysis and corrective actions.
+- Shared: role-specific sidebar, authorized search, My Work, deadline/review notifications, private document previews, Excel/PDF exports and activity history.
+- PAASCU accounts have basic authorized repository access. Accreditation, THE/WURI evidence tracking and PAASCU action plans are scheduled for a later module. The dashboard does not invent evidence progress before that module exists.
 
----
+Existing administrator accounts retain their passwords and are mapped to the Director role. Existing generic staff accounts become ISO Staff. Newly created Django superusers receive the Director role.
 
-## Directory Structure
+### Account creation and password delivery
 
-```text
-records-system/
-  backend/                  # Django project root
-    manage.py               # Django management utility
-    requirements.txt        # Python package dependencies
-    .env                    # Active local environment configuration
-    .env.example            # Template for environment configuration
-    records_system/         # Project configuration (settings, urls, wsgi, asgi)
-    accounts/               # Custom user model with roles (head, secretary, staff)
-    documents/              # Incoming/outgoing document management & soft delete
-    announcements/          # Office-wide notifications
-    reminders/              # Task reminders and document follow-ups
-    dashboard/              # Summary metrics and shortcuts
-    reports/                # Reporting and data export
-    auditlog/               # Immutable activity log
-    compliance/             # Privacy compliance & data subject requests
-    backups/                # Automated & manual database backup management
-    media/                  # User uploads & document attachments (ignored by git)
-    staticfiles/            # Output directory for collectstatic (ignored by git)
-    scripts/                # Server startup and database backup scripts
-  frontend/                 # Frontend client assets
-    package.json            # Node dependencies (Bootstrap 5 & Chart.js)
-    scripts/vendor.js       # Copies vendor files from node_modules to static/vendor
-    static/
-      css/app.css           # Custom stylesheets
-      js/app.js             # Custom UI scripts
-      vendor/               # Committed local assets (Bootstrap CSS/JS, Chart.js)
-    templates/              # Django templates directory
-      base.html             # Common layout, navbar, messages, footer
-      accounts/             # Templates for accounts (login, user management)
-      documents/            # Templates for documents app
-      announcements/        # Templates for announcements app
-      reminders/            # Templates for reminders app
-      dashboard/            # Templates for dashboard app
-      reports/              # Templates for reports app
-      auditlog/             # Templates for auditlog app
-      compliance/           # Templates for compliance app
-      backups/              # Templates for backups app
-  README.md                 # Setup guide and developer instructions
-  DEPLOYMENT.md             # Production deployment instructions on Windows Server
-  .gitignore                # Git ignore rules
+The Director enters the user's name, unique office email, username and role in **Administration → User management → Register New User**. IMIS generates a random temporary password and emails the username, password, expiry and sign-in link directly to that user. The Director never enters or sees the password. The recipient must replace it with a different personal password before accessing the workspace, then acknowledge the privacy policy.
+
+Temporary passwords expire after 24 hours. **Email reset** generates and sends a fresh password to the address in the user's profile, invalidating the previous password and existing sessions. The same policy applies to Django admin account routes. Personal passwords are hashed in the database and are never emailed.
+
+Configure this project's outgoing SMTP mailbox first; see [email setup](DEPLOYMENT.md#account-email). Missing settings or rejected email delivery prevent account creation. A failed email reset leaves the user's existing password and sessions intact. Temporary passwords are never printed, stored in a file-based email outbox or shown in the activity log. Automated tests use an isolated in-memory email outbox.
+
+## Local startup (PowerShell)
+
+```powershell
+cd C:\project\IMIS-PQARM\backend
+.\venv\Scripts\python.exe manage.py check
+.\venv\Scripts\python.exe manage.py migrate
+.\venv\Scripts\python.exe manage.py runserver 127.0.0.1:8081
 ```
 
----
+Open http://127.0.0.1:8081/. The existing VS Code task **IMIS-PQARM: Run Django on 8081 (venv)** starts the same server. A bare `runserver` command also defaults to 8081; other ports are rejected by this project's entry point.
 
-## Setup Instructions
+For a fresh checkout, create the virtual environment and install [backend/requirements.txt](backend/requirements.txt), create the dedicated database/account described in [DEPLOYMENT.md](DEPLOYMENT.md), and configure [backend/.env.example](backend/.env.example) as the ignored active environment file. Create the initial Director interactively:
 
-### 1. Developer Machine (Frontend Asset Preparation)
-Node and npm are only required on the developer's workstation to pull vendor libraries into `frontend/static/vendor/`. **The office production server does not require Node.js.**
-
-```bash
-cd frontend
-npm install
-npm run vendor
+```powershell
+.\venv\Scripts\python.exe manage.py createsuperuser
 ```
 
-This populates `frontend/static/vendor/` with `bootstrap.min.css`, `bootstrap.bundle.min.js`, and `chart.umd.min.js` (including source maps).
+No Node process is needed at runtime. Bootstrap and Chart.js are local assets for offline use.
 
-### 2. Backend Setup & Virtual Environment
+## Database and browser isolation
 
-1. Navigate to the `backend/` directory:
-   ```bash
-   cd backend
-   ```
-2. Create and activate a Python virtual environment:
-   ```powershell
-   python -m venv venv
-   .\venv\Scripts\Activate.ps1
-   ```
-3. Install Python dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-4. Configure environment variables:
-   Copy `.env.example` to `.env` and fill in your PostgreSQL credentials:
-   ```bash
-   copy .env.example .env
-   ```
-   Example settings in `backend/.env`:
-   ```ini
-   SECRET_KEY=your-secure-random-key
-   DEBUG=True
-   ALLOWED_HOSTS=localhost,127.0.0.1
-   DB_NAME=records_db
-   DB_USER=postgres
-   DB_PASSWORD=your_postgres_password
-   DB_HOST=127.0.0.1
-   DB_PORT=5432
-   ```
+- Database: `pqarm_imis_db`; application role: `pqarm_imis_app`, with no superuser, database-creation or role-creation privileges.
+- Settings reject an unrelated database name before management commands run.
+- Database/mailbox credentials belong only in the ignored backend environment file and are never embedded in startup or backup commands. User passwords are stored as hashes in the dedicated IMIS database.
+- Browser cookies: `pqarm_imis_session` and `pqarm_imis_csrf`.
+- Uploads: `backend/media/`; static output: `backend/staticfiles/`.
+- Backups and temporary checks: ignored `.runtime/` inside this project.
+- Automated tests use a separate in-memory SQLite database and separate test media. They never run against an existing PostgreSQL database.
 
-5. Ensure PostgreSQL is running and create the database if not already created:
-   ```sql
-   CREATE DATABASE records_db;
-   ```
+The one-time [isolation utility](backend/scripts/isolate_database.py) preserves the original IMIS tables and copies them into the dedicated database before changing this project's environment. It refuses to overwrite an existing destination database or account.
 
-6. Run migrations:
-   ```bash
-   python manage.py migrate
-   ```
+## Workflow rules
 
-7. Collect static files:
-   ```bash
-   python manage.py collectstatic --noinput
-   ```
+### Documents and requests
 
-8. Create an initial administrative user (Head of Office):
-   ```bash
-   python manage.py createsuperuser
-   ```
+New documents default to Director/Secretary access plus their author, primary assignee and explicitly authorized personnel. The Director can select broader office/ISO sharing or a restricted scope. Access is checked on list, search, preview, download and exports.
 
-9. Start the local development server:
-   ```bash
-   python manage.py runserver 127.0.0.1:8080
-   ```
-   Open your browser to `http://127.0.0.1:8080/`.
+A Secretary upload creates a revision awaiting Director review. Controlled revisions have separate approval and effectivity dates. New draft files remain private to the author and Director; approved prior versions stay retrievable. Director assignment of a document controller grants access to the linked document without replacing its original assignee.
 
----
+Requests move through received, assigned, in progress, review, completed, returned or cancelled. Completion requires an approved resulting revision. Every transition stores the actor, time and note.
 
-## Roles & Access Control
+Approved future-dated revisions become effective through a server maintenance check every minute. The same check runs under the development server and the Waitress runner. It can also be invoked manually:
 
-The custom User model (`accounts.User`) implements three discrete roles:
-1. **Head of Office (`head`):** Full system access, including deleting or restoring documents, archiving announcements, and approving submissions.
-2. **Secretary (`secretary`):** Can create, view, and update documents and announcements. New submissions wait for Head approval; only the Head can delete or archive them.
-3. **Staff (`staff`):** Can create, view, and update documents and announcements. New submissions wait for Head approval; only the Head can delete or archive them.
-
-All access checks are enforced server-side within Class-Based Views.
-
----
-
-## Automated Tests
-
-Run the test suite:
-```bash
-cd backend
-python manage.py test accounts
+```powershell
+.\venv\Scripts\python.exe manage.py activate_document_versions
 ```
+
+### Activities
+
+Create a top-level activity/project and optional child tasks. Only the Director assigns other personnel or changes an existing deadline. Staff record progress, accomplishments and evidence, then submit for Director verification. Completed dashboard totals count verified top-level activities once; overdue indicators exclude completed and cancelled work. Project completion requires its outstanding child tasks to be finished.
+
+### ISO audits
+
+Record an audit, findings, root-cause analysis and one or more corrective actions. Action owners submit implementation details and an approved document version as evidence. The Director or a designated ISO verifier checks the action; the owner/implementer cannot verify their own work. A finding closes only when every corrective action is verified and a root cause is recorded. Reopening requires a decision note.
+
+The Director grants the designated ISO verifier capability on the user's role-edit page. Official classification names and numbering conventions remain office-configurable inputs rather than hard-coded institutional policy.
+
+### Retention
+
+Controlled versions and documents linked to protected workflows are retained. The legacy disposal route cannot destroy controlled records. For eligible unversioned records, files are deleted only after the database transaction commits.
+
+## Tests and checks
+
+Run from the backend directory:
+
+```powershell
+.\venv\Scripts\python.exe manage.py test --settings=records_system.test_settings --noinput
+.\venv\Scripts\python.exe manage.py makemigrations --check --dry-run
+.\venv\Scripts\python.exe manage.py check
+```
+
+The suite covers access restrictions, document/file visibility, revision approval, request completion, accomplishment verification, audit closure, dashboard drill-downs, report exports and existing document features. The retained document-dashboard helper has its own test-only URL configuration; the production dashboard is covered by `workspace.tests`.
+
+## Backups
+
+```powershell
+.\venv\Scripts\python.exe manage.py backup_imis
+```
+
+The command and [backup batch script](backend/scripts/backup_db.bat) use the active Django database configuration, include its explicit host/port, and refuse to target any database other than `pqarm_imis_db`. PostgreSQL 18 backup tools must be installed. Restore instructions and production startup are in [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Remaining modules
+
+PAASCU program/cycle monitoring, THE/WURI requirement/evidence tracking, self-surveys and accreditation action plans follow this phase. MFA enrollment, file malware scanning, OCR and official report templates are not implemented in this phase. Confirm institutional approvals, document numbering, audit classifications and report formats before production adoption.

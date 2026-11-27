@@ -1,6 +1,7 @@
 from datetime import timedelta
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -12,7 +13,7 @@ class UserModelTests(TestCase):
     """Basic tests for custom User model attributes and role helpers."""
 
     def test_default_role_is_staff(self):
-        user = User.objects.create_user(username='staff1', password='Password123')
+        user = User.objects.create_user(username='staff1', password='Password123!')
         self.assertEqual(user.role, User.ROLE_STAFF)
         self.assertTrue(user.is_staff_member)
         self.assertFalse(user.is_head)
@@ -20,8 +21,8 @@ class UserModelTests(TestCase):
         self.assertIsNone(user.privacy_accepted_at)
 
     def test_role_properties(self):
-        head = User.objects.create_user(username='head1', password='Password123', role=User.ROLE_HEAD)
-        secretary = User.objects.create_user(username='sec1', password='Password123', role=User.ROLE_SECRETARY)
+        head = User.objects.create_user(username='head1', password='Password123!', role=User.ROLE_HEAD)
+        secretary = User.objects.create_user(username='sec1', password='Password123!', role=User.ROLE_SECRETARY)
 
         self.assertTrue(head.is_head)
         self.assertFalse(head.is_secretary)
@@ -39,19 +40,20 @@ class UserManagementPermissionTests(TestCase):
         now = timezone.now()
         self.head_user = User.objects.create_user(
             username='headofficer',
-            password='Password123',
+            password='Password123!',
             role=User.ROLE_HEAD,
             privacy_accepted_at=now
         )
         self.secretary_user = User.objects.create_user(
             username='secretary1',
-            password='Password123',
+            password='Password123!',
             role=User.ROLE_SECRETARY,
             privacy_accepted_at=now
         )
         self.staff_user = User.objects.create_user(
             username='staffworker',
-            password='Password123',
+            email='staffworker@example.test',
+            password='Password123!',
             role=User.ROLE_STAFF,
             privacy_accepted_at=now
         )
@@ -87,14 +89,17 @@ class UserManagementPermissionTests(TestCase):
             'last_name': 'Luna',
             'email': 'juan.luna@records.local',
             'role': User.ROLE_STAFF,
-            'temporary_password': 'TempPassword123',
-            'confirm_password': 'TempPassword123',
+            'temporary_password': 'TempPassword123!',
+            'confirm_password': 'TempPassword123!',
         }
         response = self.client.post(reverse('accounts:user_create'), data, follow=True)
         self.assertEqual(response.status_code, 200)
         new_u = User.objects.get(username='newstaff')
         self.assertEqual(new_u.role, User.ROLE_STAFF)
-        self.assertTrue(new_u.check_password('TempPassword123'))
+        emailed_password = mail.outbox[0].body.split('Temporary password: ', 1)[1].splitlines()[0]
+        self.assertTrue(new_u.check_password(emailed_password))
+        self.assertFalse(new_u.check_password('TempPassword123!'))
+        self.assertTrue(new_u.must_change_password)
 
     def test_head_cannot_demote_themselves(self):
         self.client.force_login(self.head_user)
@@ -134,8 +139,8 @@ class UserManagementPermissionTests(TestCase):
     def test_head_can_reset_user_password(self):
         self.client.force_login(self.head_user)
         data = {
-            'new_password': 'NewPassword123',
-            'confirm_password': 'NewPassword123',
+            'new_password': 'NewPassword123!',
+            'confirm_password': 'NewPassword123!',
         }
         response = self.client.post(
             reverse('accounts:user_reset_password', args=[self.staff_user.pk]),
@@ -144,7 +149,10 @@ class UserManagementPermissionTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.staff_user.refresh_from_db()
-        self.assertTrue(self.staff_user.check_password('NewPassword123'))
+        emailed_password = mail.outbox[0].body.split('Temporary password: ', 1)[1].splitlines()[0]
+        self.assertTrue(self.staff_user.check_password(emailed_password))
+        self.assertFalse(self.staff_user.check_password('NewPassword123!'))
+        self.assertTrue(self.staff_user.must_change_password)
 
 
 class PrivacyNoticeFlowTests(TestCase):
@@ -157,7 +165,7 @@ class PrivacyNoticeFlowTests(TestCase):
     def setUp(self):
         self.user_pending = User.objects.create_user(
             username='pendinguser',
-            password='Password123',
+            password='Password123!',
             privacy_accepted_at=None
         )
 
@@ -193,7 +201,7 @@ class LockoutTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(
             username='lockouttarget',
-            password='CorrectPassword123',
+            password='CorrectPassword123!',
             privacy_accepted_at=timezone.now()
         )
         AccessAttempt.objects.all().delete()
@@ -211,7 +219,7 @@ class LockoutTests(TestCase):
         # The 6th attempt should trigger lockout (lockout template or HTTP 403)
         resp6 = self.client.post(login_url, {
             'username': 'lockouttarget',
-            'password': 'CorrectPassword123'
+            'password': 'CorrectPassword123!'
         })
 
         # django-axes renders lockout template or returns 403
@@ -230,7 +238,7 @@ class CreateHeadCommandTests(TestCase):
             'create_head',
             username='bossuser',
             email='boss@records.local',
-            password='SuperSecretPassword123',
+            password='SuperSecretPassword123!',
             first_name='Office',
             last_name='Chief'
         )
@@ -239,7 +247,7 @@ class CreateHeadCommandTests(TestCase):
         self.assertTrue(head.is_head)
         self.assertTrue(head.is_staff)
         self.assertTrue(head.is_superuser)
-        self.assertTrue(head.check_password('SuperSecretPassword123'))
+        self.assertTrue(head.check_password('SuperSecretPassword123!'))
 
     def test_create_head_duplicate_username_fails(self):
         User.objects.create_user(username='existinghead', password='pw')
@@ -248,5 +256,5 @@ class CreateHeadCommandTests(TestCase):
                 'create_head',
                 username='existinghead',
                 email='head@test.com',
-                password='Password123'
+                password='Password123!'
             )

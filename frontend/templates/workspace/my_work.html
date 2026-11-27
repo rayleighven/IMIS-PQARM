@@ -1,0 +1,35 @@
+{% extends 'base.html' %}{% block title %}{% if notifications_only %}Notifications{% else %}My work{% endif %} · PQARM IMIS{% endblock %}{% block content %}
+<div class="page-heading">
+<div>
+<div class="page-eyebrow">YOUR WORKSPACE</div>
+<h1>
+{% if notifications_only %}Notifications{% else %}My work{% endif %}
+</h1>
+<p>
+{% if notifications_only %}Overdue items, deadlines within seven days and decisions awaiting your review.{% else %}Your assigned activities, document requests, corrective actions and review queue.{% endif %}
+</p>
+</div>
+</div>
+<div class="pq-panel">
+{% for item in items %}
+<a class="pq-list-row" href="{{ item.url }}">
+<span class="item-square">
+<svg class="pq-icon" aria-hidden="true">
+<use href="#i-{% if notifications_only %}bell{% else %}check{% endif %}">
+</use>
+</svg>
+</span>
+<span class="item-copy">
+<strong>{{ item.title }}</strong>
+<small>{{ item.kind }}{% if item.due %} · Target {{ item.due|date:'M j, Y' }}{% endif %}
+</small>
+</span>
+<span class="pq-pill{% if item.overdue %} overdue{% endif %}">{{ item.status }}{% if item.overdue %} · Overdue{% endif %}
+</span>
+</a>
+{% empty %}
+<div class="empty-state">
+<strong>You're all caught up</strong>Relevant assignments and deadlines will appear here automatically.</div>
+{% endfor %}
+</div>
+{% endblock %}

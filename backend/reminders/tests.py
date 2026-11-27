@@ -20,19 +20,19 @@ class ReminderTestBase(TestCase):
         now = timezone.now()
         today = timezone.localdate()
         self.head = User.objects.create_user(
-            username='rem_head', password='Password123',
+            username='rem_head', password='Password123!',
             role=User.ROLE_HEAD, privacy_accepted_at=now,
         )
         self.secretary = User.objects.create_user(
-            username='rem_secretary', password='Password123',
+            username='rem_secretary', password='Password123!',
             role=User.ROLE_SECRETARY, privacy_accepted_at=now,
         )
         self.staff_a = User.objects.create_user(
-            username='rem_staff_a', password='Password123',
+            username='rem_staff_a', password='Password123!',
             role=User.ROLE_STAFF, privacy_accepted_at=now,
         )
         self.staff_b = User.objects.create_user(
-            username='rem_staff_b', password='Password123',
+            username='rem_staff_b', password='Password123!',
             role=User.ROLE_STAFF, privacy_accepted_at=now,
         )
 

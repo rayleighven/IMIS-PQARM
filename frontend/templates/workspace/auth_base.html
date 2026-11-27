@@ -1,0 +1,91 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#00513c">
+  <meta name="description" content="The Holy Name University PQARM workspace for institutional records, quality assurance and compliance.">
+  <title>{% block title %}Sign in · PQARM IMIS{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{% static 'images/HNULOGO.png' %}">
+  <link rel="preload" as="image" href="{% static 'images/HNUMAP.jpg' %}">
+  <link rel="stylesheet" href="{% static 'css/auth.css' %}">
+  <script src="{% static 'js/auth.js' %}" defer></script>
+</head>
+<body class="auth-page">
+  <a class="auth-skip" href="#sign-in-panel">Skip to main content</a>
+  <div class="auth-backdrop" aria-hidden="true"></div>
+  <svg class="auth-arc" viewBox="0 0 760 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="arc-fill" x1="0" y1="0" x2="1" y2="1">
+        <stop stop-color="#51d396" stop-opacity=".33"/>
+        <stop offset=".48" stop-color="#007456" stop-opacity=".72"/>
+        <stop offset="1" stop-color="#003e30"/>
+      </linearGradient>
+    </defs>
+    <path d="M510-100C100 96 62 300 286 538c158 168 145 359-94 532H800V-100Z" fill="url(#arc-fill)"/>
+    <path d="M712-100C302 110 239 329 425 527c162 172 177 361 44 543H820V-100Z" fill="#004331" opacity=".57"/>
+  </svg>
+  <svg class="auth-waves" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="wave-light" x1="0" y1="0" x2="1" y2="0">
+        <stop stop-color="#27b76b"/>
+        <stop offset=".28" stop-color="#92ff91"/>
+        <stop offset=".64" stop-color="#19aa67"/>
+        <stop offset="1" stop-color="#007451"/>
+      </linearGradient>
+      <linearGradient id="wave-deep" x1="0" y1="0" x2="1" y2="1">
+        <stop stop-color="#08794f"/>
+        <stop offset="1" stop-color="#003b2c"/>
+      </linearGradient>
+    </defs>
+    <path d="M0 83C208 31 367 197 593 158c144-25 218-149 332-214h515v256H0Z" fill="url(#wave-light)"/>
+    <path d="M0 115C217 27 374 219 604 175c142-27 244-124 333-160h503v185H0Z" fill="url(#wave-deep)"/>
+    <path d="M0 148C192 54 373 212 587 187c186-23 254-113 361-155-86 62-151 154-309 168H0Z" fill="#004e39" opacity=".78"/>
+  </svg>
+
+  <div class="auth-shell">
+    <header class="auth-branding" aria-label="Holy Name University PQARM">
+      <a class="auth-university" href="{% url 'accounts:login' %}">
+        <img class="auth-crest" src="{% static 'images/HNULOGO.png' %}" width="74" height="90" alt="Holy Name University seal">
+        <span class="auth-university-name">
+          <strong>Holy Name University</strong>
+          <span>Tagbilaran City, Bohol</span>
+        </span>
+      </a>
+      <div class="auth-system">
+        <svg class="auth-system-mark" viewBox="0 0 48 48" fill="none" aria-hidden="true" focusable="false">
+          <path d="m24 5 19 11-19 11L5 16 24 5Zm-15 20-4 2 19 11 19-11-4-2M9 35l-4 2 19 11 19-11-4-2" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -2)"/>
+        </svg>
+        <span><strong>PQARM</strong><span>Integrated Management<br>Information System</span></span>
+      </div>
+    </header>
+
+    <section class="auth-intro" aria-labelledby="auth-headline">
+      <h1 id="auth-headline">Institutional Records,<br>Quality Assurance,<br>and <span>Compliance.</span></h1>
+      <p>A centralized platform for managing documents, monitoring accreditation requirements, and ensuring continuous improvement.</p>
+    </section>
+
+    <main class="auth-card" id="sign-in-panel" tabindex="-1">
+      {% if messages %}
+        <div class="auth-messages" aria-live="polite">
+          {% for message in messages %}
+            <div class="auth-alert auth-alert-{{ message.tags|default:'info' }}" role="status">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% block auth_card %}{% endblock %}
+      <div class="auth-card-footer">
+        <p><svg viewBox="0 0 24 24" class="auth-icon" aria-hidden="true" focusable="false"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m8 12 3 3 5-6"/></svg>For authorized PQARM personnel only.</p>
+        {% block card_footnote %}<small>Five failed attempts lock your account for 15 minutes.</small>{% endblock %}
+      </div>
+    </main>
+
+    <footer class="auth-footer">
+      <span>&copy; {% now 'Y' %} Holy Name University <span aria-hidden="true">·</span> PQARM IMIS</span>
+      <a href="{% url 'accounts:privacy_notice' %}">Data Privacy Notice</a>
+    </footer>
+  </div>
+</body>
+</html>

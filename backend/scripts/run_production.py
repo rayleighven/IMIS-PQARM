@@ -15,7 +15,9 @@ sys.path.insert(0, str(BASE_DIR))
 from records_system.wsgi import application
 
 if __name__ == '__main__':
-    port = int(os.environ.get('PORT', 8080))
-    host = os.environ.get('HOST', '0.0.0.0')
+    from documents.maintenance import start_maintenance
+    start_maintenance()
+    port = 8081
+    host = os.environ.get('HOST', '127.0.0.1')
     print(f"Serving Office Records Management System on http://{host}:{port}")
     serve(application, host=host, port=port, threads=6)

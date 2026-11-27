@@ -22,7 +22,14 @@ class DocumentQuerySet(models.QuerySet):
             return self.none()
         if getattr(user, 'is_head', False):
             return self
-        return self.filter(is_approved=True) | self.filter(created_by=user)
+        scope = models.Q(access_scope='office')
+        if user.is_secretary:
+            scope |= models.Q(access_scope='registry')
+        if user.is_iso:
+            scope |= models.Q(access_scope='iso')
+        if user.is_paascu:
+            scope |= models.Q(access_scope='paascu')
+        return self.filter(models.Q(created_by=user) | models.Q(assigned_to=user) | models.Q(authorized_personnel=user) | (models.Q(is_approved=True) & scope)).distinct()
 
     def active(self):
         """Returns non-deleted documents only."""
@@ -192,6 +199,12 @@ class Document(models.Model):
 
     objects = DocumentQuerySet.as_manager()
 
+    controlled_code = models.CharField(max_length=60, unique=True, null=True, blank=True, verbose_name='Controlled document code')
+    office = models.ForeignKey('offices.Office', on_delete=models.PROTECT, null=True, blank=True, related_name='documents')
+    access_scope = models.CharField(max_length=20, choices=[('registry', 'Director, Secretary and assigned personnel'), ('office', 'All PQARM personnel'), ('iso', 'Director and ISO'), ('paascu', 'Director and PAASCU'), ('restricted', 'Director and assigned personnel')], default='registry')
+    current_version = models.ForeignKey('DocumentVersion', on_delete=models.PROTECT, null=True, blank=True, related_name='+')
+    authorized_personnel = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='authorized_documents')
+
     class Meta:
         ordering = ['-date_received_sent', '-id']
         verbose_name = "Document"
@@ -289,12 +302,21 @@ class DocumentHistory(models.Model):
         ordering = ['-changed_at', '-pk']
 
 
+class AttachmentQuerySet(models.QuerySet):
+    def visible_for_user(self, user):
+        qs = self.filter(document__in=Document.objects.visible_for_user(user).active())
+        if user.is_director:
+            return qs
+        return qs.filter(models.Q(versions__isnull=True) | models.Q(versions__status__in=['approved', 'effective', 'superseded']) | models.Q(versions__created_by=user)).distinct()
+
+
 class DocumentAttachment(models.Model):
     document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name='attachments')
     file = models.FileField(upload_to=attachment_upload_to)
     original_name = models.CharField(max_length=255)
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='document_attachments')
     uploaded_at = models.DateTimeField(auto_now_add=True)
+    objects = AttachmentQuerySet.as_manager()
 
     class Meta:
         ordering = ['-uploaded_at', '-pk']
@@ -332,3 +354,86 @@ class DocumentAttachment(models.Model):
     @property
     def is_previewable(self):
         return self.is_image or self.is_pdf or self.is_docx or self.is_txt or self.is_csv
+
+
+class DocumentVersion(models.Model):
+    STATUS = [('draft', 'Draft'), ('review', 'For review'), ('approved', 'Approved, awaiting effectivity'), ('effective', 'Effective'), ('superseded', 'Superseded'), ('archived', 'Archived')]
+    document = models.ForeignKey(Document, on_delete=models.PROTECT, related_name='versions')
+    revision = models.CharField(max_length=30, help_text='Use the office-approved revision label, for example 00 or Rev 01.')
+    attachment = models.ForeignKey(DocumentAttachment, on_delete=models.PROTECT, related_name='versions')
+    change_summary = models.TextField()
+    status = models.CharField(max_length=20, choices=STATUS, default='draft', db_index=True)
+    approved_on = models.DateField(null=True, blank=True)
+    effective_on = models.DateField(null=True, blank=True, db_index=True)
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='approved_versions')
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='document_versions')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+        constraints = [models.UniqueConstraint(fields=['document', 'revision'], name='unique_document_revision')]
+
+    def __str__(self):
+        return f'{self.document.controlled_code or self.document.reference_number} · Revision {self.revision}'
+
+
+class DocumentReview(models.Model):
+    version = models.ForeignKey(DocumentVersion, on_delete=models.PROTECT, related_name='reviews')
+    reviewer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    decision = models.CharField(max_length=20, choices=[('review', 'Submitted for review'), ('approve', 'Approved'), ('return', 'Returned to draft')])
+    note = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at', 'pk']
+
+
+class ChangeRequestQuerySet(models.QuerySet):
+    def visible_to(self, user):
+        if not user.is_authenticated:
+            return self.none()
+        if user.is_director:
+            return self
+        if user.is_secretary:
+            return self.filter(models.Q(document__isnull=True) | models.Q(document__in=Document.objects.visible_for_user(user).active()))
+        return self.filter(models.Q(created_by=user) | models.Q(controller=user)).filter(
+            models.Q(document__isnull=True) | models.Q(document__in=Document.objects.visible_for_user(user).active()))
+
+
+class ChangeRequest(models.Model):
+    STATUS = [('received', 'Received'), ('assigned', 'Assigned'), ('in_progress', 'In progress'), ('review', 'For review'), ('completed', 'Completed'), ('returned', 'Returned'), ('cancelled', 'Cancelled')]
+    title = models.CharField(max_length=220)
+    description = models.TextField()
+    document = models.ForeignKey(Document, on_delete=models.PROTECT, null=True, blank=True, related_name='change_requests')
+    office = models.ForeignKey('offices.Office', on_delete=models.PROTECT, related_name='change_requests')
+    received_on = models.DateField(default=timezone.localdate)
+    due_date = models.DateField(null=True, blank=True)
+    controller = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='controlled_requests')
+    status = models.CharField(max_length=20, choices=STATUS, default='received', db_index=True)
+    resulting_version = models.ForeignKey(DocumentVersion, on_delete=models.PROTECT, null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='created_change_requests')
+    created_at = models.DateTimeField(auto_now_add=True)
+    objects = ChangeRequestQuerySet.as_manager()
+
+    class Meta:
+        ordering = ['-received_on', '-pk']
+
+    def __str__(self):
+        return f'DCR-{self.pk or "NEW":>04}: {self.title}'
+
+    @property
+    def is_overdue(self):
+        return self.due_date is not None and self.due_date < timezone.localdate() and self.status not in ('completed', 'cancelled')
+
+
+class ChangeRequestUpdate(models.Model):
+    request = models.ForeignKey(ChangeRequest, on_delete=models.PROTECT, related_name='updates')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    old_status = models.CharField(max_length=20, blank=True)
+    new_status = models.CharField(max_length=20)
+    note = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']

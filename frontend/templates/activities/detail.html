@@ -1,0 +1,88 @@
+{% extends 'base.html' %}{% block title %}{{ object.title }} · PQARM IMIS{% endblock %}{% block content %}
+<div class="page-heading">
+<div>
+<div class="page-eyebrow">ACTIVITY {% if object.parent %}· PROJECT TASK{% endif %}
+</div>
+<h1>{{ object.title }}</h1>
+<p>{{ object.get_category_display }}{% if object.office %} · {{ object.office }}{% endif %}
+</p>
+</div>
+<div class="button-row">
+<a class="btn btn-outline-secondary" href="{% url 'activities:list' %}">All activities</a>
+{% if can_edit %}
+<a class="btn btn-primary" href="{% url 'activities:edit' object.pk %}">Edit plan</a>
+{% endif %}
+</div>
+</div>
+<div class="details-grid">
+<div>
+<section class="pq-panel mb-4">
+<div class="detail-body">
+<dl class="detail-meta">
+<div>
+<dt>Workflow status</dt>
+<dd>
+<span class="pq-pill{% if object.is_overdue %} overdue{% endif %}">{{ object.get_status_display }}{% if object.is_overdue %} · Overdue{% endif %}
+</span>
+</dd>
+</div>
+<div>
+<dt>Target date</dt>
+<dd>{{ object.due_date|date:'F j, Y' }}</dd>
+</div>
+<div>
+<dt>Assigned personnel</dt>
+<dd>
+{% for person in object.assignees.all %}{{ person.get_full_name|default:person.username }}{% if not forloop.last %}, {% endif %}{% endfor %}
+</dd>
+</div>
+<div>
+<dt>Start date</dt>
+<dd>{{ object.start_date|date:'F j, Y' }}</dd>
+</div>
+</dl>
+<h2>Description</h2>
+<p>{{ object.description|default:'No additional description.'|linebreaksbr }}</p>
+{% if object.accomplishment %}
+<h2>Accomplishment</h2>
+<p>{{ object.accomplishment|linebreaksbr }}</p>
+{% endif %}{% if object.evidence_version and can_view_evidence %}
+<p>Evidence: <a href="{% url 'documents:versions' object.evidence_version.document_id %}">{{ object.evidence_version }}</a>
+</p>
+{% endif %}{% if object.verified_by %}
+<p>Verified by <strong>{{ object.verified_by }}</strong> on {{ object.verified_at|date:'M j, Y' }}.</p>
+{% endif %}{% if verified_progress != None %}
+<h2>Verified project progress: {{ verified_progress }}%</h2>
+<p class="small text-muted">Completed child tasks divided by all child tasks.</p>
+{% endif %}{% for task in tasks %}
+<a class="pq-list-row" href="{% url 'activities:detail' task.pk %}">{{ task.title }} <span class="pq-pill ms-auto">{{ task.get_status_display }}</span>
+</a>
+{% endfor %}
+</div>
+</section>
+<section class="pq-panel">
+<div class="panel-header">
+<h2>Progress history</h2>
+</div>
+{% include 'workspace/updates.html' %}
+</section>
+</div>
+<section class="pq-panel align-self-start">
+<div class="panel-header">
+<h2>Update progress</h2>
+</div>
+<div class="detail-body">
+{% if transition_form.fields.status.choices %}
+<form method="post" action="{% url 'activities:transition' object.pk %}">
+{% csrf_token %}{% include 'workspace/fields.html' with form=transition_form %}
+<button class="btn btn-primary" type="submit">Record update</button>
+</form>
+{% else %}
+<p class="text-muted mb-0">
+{% if object.status == 'review' %}The accomplishment is awaiting Director verification.{% else %}No workflow actions are currently available to your role.{% endif %}
+</p>
+{% endif %}
+</div>
+</section>
+</div>
+{% endblock %}

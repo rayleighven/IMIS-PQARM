@@ -4,6 +4,7 @@ import os
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
@@ -11,7 +12,7 @@ from auditlog.models import ActivityLog
 from auditlog.services import log_action
 from documents.models import Document
 
-from .models import DataSubjectRequest
+from .models import DataSubjectRequest, RetentionPolicy
 
 
 def dispose_document(document, user):
@@ -26,28 +27,28 @@ def dispose_document(document, user):
     doc_type = document.get_doc_type_display()
     received_on = document.date_received_sent
 
-    # Delete attachment files from disk before the rows are removed.
-    attachments = list(document.attachments.all())
-    for attachment in attachments:
-        file_field = attachment.file
-        if file_field and os.path.isfile(file_field.path):
-            try:
-                os.remove(file_field.path)
-            except OSError:
-                # Best-effort: the file may already be gone.
-                pass
-
     with transaction.atomic():
+        document = Document.objects.select_for_update().get(pk=document.pk)
+        policy = RetentionPolicy.objects.filter(doc_type=document.doc_type).first()
+        if not user.is_director or document.status != Document.STATUS_ARCHIVED or not policy or policy.expiry_date_for(received_on) > timezone.localdate():
+            raise ValidationError('This record is not authorized or eligible for permanent disposal.')
+        if document.versions.exists():
+            raise ValidationError('Controlled document versions must be retained. Archive this record until an approved controlled-record disposal procedure is configured.')
+        attachments = [(item.file.storage, item.file.name) for item in document.attachments.all() if item.file]
         document.delete()
         log_action(
             user,
             ActivityLog.ACTION_DOCUMENT_DELETE,
-            'document',
+            Document(reference_number=reference_number, title=''),
             'Disposed (retention expired): '
             f'{reference_number} | type: {doc_type} | '
             f'disposed on: {timezone.localdate().isoformat()} | '
             f'received: {received_on.isoformat()}.',
         )
+        def delete_files_after_commit():
+            for storage, name in attachments:
+                storage.delete(name)
+        transaction.on_commit(delete_files_after_commit)
 
 
 def request_is_overdue(request_obj):

@@ -48,6 +48,9 @@ INSTALLED_APPS = [
     'auditlog.apps.AuditlogConfig',
     'compliance.apps.ComplianceConfig',
     'backups.apps.BackupsConfig',
+    'offices',
+    'activities',
+    'internalaudit',
 ]
 
 AUTHENTICATION_BACKENDS = [
@@ -62,9 +65,10 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'django.contrib.messages.middleware.MessageMiddleware',
+    'accounts.middleware.TemporaryPasswordMiddleware',
     'accounts.middleware.PrivacyPolicyMiddleware',
     'accounts.middleware.SecurityHeadersMiddleware',
-    'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'axes.middleware.AxesMiddleware',
 ]
@@ -84,6 +88,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'reminders.context_processors.reminder_count',
+                'workspace.navigation.sidebar_context',
             ],
         },
     },
@@ -110,6 +115,13 @@ DATABASES = {
 }
 
 # Custom User Model
+from django.core.exceptions import ImproperlyConfigured
+if DATABASES['default']['NAME'] not in ('pqarm_imis_db', 'pqarm_imis_test'):
+    raise ImproperlyConfigured('IMIS must use its dedicated pqarm_imis_db database.')
+DATABASES['default']['TEST'] = {'NAME': 'pqarm_imis_test'}
+PQARM_PORT = 8081
+BACKUP_DIR = BASE_DIR.parent / '.runtime' / 'backups'
+
 AUTH_USER_MODEL = 'accounts.User'
 
 # Password validation — strengthened with complexity rules
@@ -144,6 +156,7 @@ AXES_LOCKOUT_PARAMETERS = ['username', 'ip_address']
 
 # ─── Session Security ────────────────────────────────────────────────────────
 SESSION_COOKIE_AGE = env.int('SESSION_COOKIE_AGE', default=28800)   # 8 hours
+SESSION_COOKIE_NAME = 'pqarm_imis_session'
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_COOKIE_HTTPONLY = True       # Block JS from reading the session cookie
 SESSION_COOKIE_SAMESITE = 'Lax'     # CSRF mitigation (keep Lax for intranet links)
@@ -152,6 +165,7 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = False
 
 # ─── CSRF Hardening ──────────────────────────────────────────────────────────
 CSRF_COOKIE_HTTPONLY = False         # Must remain False so JS can read it for AJAX
+CSRF_COOKIE_NAME = 'pqarm_imis_csrf'
 CSRF_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_SECURE = env.bool('CSRF_COOKIE_SECURE', default=False)
 CSRF_FAILURE_VIEW = 'records_system.views.csrf_failure'
@@ -203,6 +217,20 @@ MEDIA_ROOT = BASE_DIR / 'media'
 LOGIN_URL = 'accounts:login'
 LOGIN_REDIRECT_URL = '/'
 LOGOUT_REDIRECT_URL = 'accounts:login'
+
+# Account credentials go directly to the user's mailbox. Never use console or
+# file-based email backends: these would expose temporary passwords to operators.
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = env('EMAIL_HOST', default='')
+EMAIL_PORT = env.int('EMAIL_PORT', default=587)
+EMAIL_HOST_USER = env('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='')
+EMAIL_USE_TLS = env.bool('EMAIL_USE_TLS', default=True)
+EMAIL_USE_SSL = env.bool('EMAIL_USE_SSL', default=False)
+EMAIL_TIMEOUT = 15
+DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='')
+IMIS_PUBLIC_URL = env('IMIS_PUBLIC_URL', default='http://127.0.0.1:8081').rstrip('/')
+IMIS_TEMPORARY_PASSWORD_HOURS = 24
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 

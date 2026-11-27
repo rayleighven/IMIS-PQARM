@@ -6,6 +6,7 @@ app_name = 'accounts'
 urlpatterns = [
     path('login/', views.AccountLoginView.as_view(), name='login'),
     path('logout/', views.AccountLogoutView.as_view(), name='logout'),
+    path('password-help/', views.AccountPasswordHelpView.as_view(), name='password_help'),
     path('password-change/', views.UserPasswordChangeView.as_view(), name='password_change'),
     path('privacy-notice/', views.PrivacyNoticeView.as_view(), name='privacy_notice'),
     path('privacy-accept/', views.PrivacyAcceptView.as_view(), name='privacy_accept'),

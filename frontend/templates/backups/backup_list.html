@@ -139,7 +139,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const cookies = document.cookie.split(';');
     for (let i = 0; i < cookies.length; i++) {
       const parts = cookies[i].trim().split('=');
-      if (parts[0] === 'csrftoken') return parts[1];
+      if (parts[0] === 'pqarm_imis_csrf') return parts[1];
     }
     return '';
   }

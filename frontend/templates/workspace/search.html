@@ -1,0 +1,29 @@
+{% extends 'base.html' %}{% block title %}Search · PQARM IMIS{% endblock %}{% block content %}
+<div class="page-heading">
+<div>
+<div class="page-eyebrow">AUTHORIZED RECORDS</div>
+<h1>Search your workspace</h1>
+<p>Search documents, change requests, activities and findings within your permissions.</p>
+</div>
+</div>
+<div class="pq-panel">
+{% include 'workspace/filters.html' %}{% for result in results %}
+<a class="pq-list-row" href="{{ result.url }}">
+<span class="item-square">
+<svg class="pq-icon" aria-hidden="true">
+<use href="#i-search">
+</use>
+</svg>
+</span>
+<span class="item-copy">
+<strong>{{ result.title }}</strong>
+<small>{{ result.kind }} · {{ result.detail }}</small>
+</span>
+</a>
+{% empty %}
+<div class="empty-state">
+{% if query %}No authorized records matched “{{ query }}”.{% else %}Enter a code or title to find a record.{% endif %}
+</div>
+{% endfor %}
+</div>
+{% endblock %}

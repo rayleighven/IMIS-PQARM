@@ -1,5 +1,28 @@
+from django.contrib import messages
+from django.contrib.auth import logout
 from django.shortcuts import redirect
 from django.urls import reverse, NoReverseMatch
+
+
+class TemporaryPasswordMiddleware:
+    """Require a personal password before any protected view, including admin."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if request.user.is_authenticated and request.user.must_change_password:
+            if request.user.temporary_password_is_expired:
+                logout(request)
+                messages.error(request, 'Your temporary password has expired. Ask the PQARM Director to email a new one.')
+                return redirect('accounts:login')
+            allowed_paths = {
+                reverse('accounts:password_change'), reverse('accounts:logout'),
+                reverse('logout'), reverse('accounts:privacy_notice'),
+            }
+            if request.path_info not in allowed_paths and not request.path_info.startswith('/static/'):
+                return redirect('accounts:password_change')
+        return self.get_response(request)
 
 
 class PrivacyPolicyMiddleware:
@@ -23,12 +46,14 @@ class PrivacyPolicyMiddleware:
                     reverse('accounts:privacy_notice'),
                     reverse('accounts:privacy_accept'),
                     reverse('accounts:logout'),
+                    reverse('accounts:password_change'),
                 ]
             except NoReverseMatch:
                 allowed_paths = [
                     '/accounts/privacy-notice/',
                     '/accounts/privacy-accept/',
                     '/accounts/logout/',
+                    '/accounts/password-change/',
                 ]
 
             if path not in allowed_paths:

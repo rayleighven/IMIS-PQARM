@@ -17,7 +17,7 @@ class AnnouncementModelTests(TestCase):
     def setUp(self):
         now = timezone.now()
         self.head = User.objects.create_user(
-            username='ann_head', password='Password123',
+            username='ann_head', password='Password123!',
             role=User.ROLE_HEAD, privacy_accepted_at=now,
         )
         self.notice = Announcement.objects.create(
@@ -68,15 +68,15 @@ class AnnouncementPermissionTests(TestCase):
     def setUp(self):
         now = timezone.now()
         self.head = User.objects.create_user(
-            username='head_user', password='Password123',
+            username='head_user', password='Password123!',
             role=User.ROLE_HEAD, privacy_accepted_at=now,
         )
         self.secretary = User.objects.create_user(
-            username='secretary_user', password='Password123',
+            username='secretary_user', password='Password123!',
             role=User.ROLE_SECRETARY, privacy_accepted_at=now,
         )
         self.staff = User.objects.create_user(
-            username='staff_user', password='Password123',
+            username='staff_user', password='Password123!',
             role=User.ROLE_STAFF, privacy_accepted_at=now,
         )
         self.notice = Announcement.objects.create(
@@ -157,9 +157,11 @@ class AnnouncementPermissionTests(TestCase):
         self.notice.refresh_from_db()
         self.assertFalse(self.notice.is_archived)
 
-    def test_head_and_secretary_can_archive_and_unarchive(self):
+    def test_only_director_can_archive_and_unarchive(self):
         self.client.force_login(self.secretary)
         archive_url = reverse('announcements:announcement_archive', args=[self.notice.pk])
+        self.assertEqual(self.client.post(archive_url).status_code, 403)
+        self.client.force_login(self.head)
         self.assertEqual(self.client.get(archive_url).status_code, 405)  # post only
         self.assertEqual(self.client.post(archive_url).status_code, 302)
 
@@ -192,15 +194,15 @@ class AnnouncementVisibilityAndReadTests(TestCase):
     def setUp(self):
         now = timezone.now()
         self.head = User.objects.create_user(
-            username='vis_head', password='Password123',
+            username='vis_head', password='Password123!',
             role=User.ROLE_HEAD, privacy_accepted_at=now,
         )
         self.secretary = User.objects.create_user(
-            username='vis_secretary', password='Password123',
+            username='vis_secretary', password='Password123!',
             role=User.ROLE_SECRETARY, privacy_accepted_at=now,
         )
         self.staff = User.objects.create_user(
-            username='vis_staff', password='Password123',
+            username='vis_staff', password='Password123!',
             role=User.ROLE_STAFF, privacy_accepted_at=now,
         )
         self.pinned = Announcement.objects.create(
@@ -282,6 +284,8 @@ class AnnouncementVisibilityAndReadTests(TestCase):
 
         readers_url = reverse('announcements:announcement_readers', args=[self.regular.pk])
         self.client.force_login(self.secretary)
+        self.assertEqual(self.client.get(readers_url).status_code, 403)
+        self.client.force_login(self.head)
         response = self.client.get(readers_url)
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'vis_staff')

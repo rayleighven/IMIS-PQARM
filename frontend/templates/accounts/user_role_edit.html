@@ -54,6 +54,7 @@
           <div class="mb-4">
             <label for="id_role" class="form-label small fw-semibold">Designated Role</label>
             {{ form.role }}
+          <div class="mt-3"><label class="form-label" for="id_may_verify_findings">Designated audit verifier</label> {{ form.may_verify_findings }}<p class="form-text">ISO Staff with this designation may verify actions implemented by other personnel and close findings.</p></div>
             {% if form.role.errors %}
               <div class="text-danger small mt-1">{{ form.role.errors.0 }}</div>
             {% endif %}

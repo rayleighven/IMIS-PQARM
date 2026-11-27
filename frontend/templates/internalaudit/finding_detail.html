@@ -1,0 +1,80 @@
+{% extends 'base.html' %}{% block title %}{{ object.title }} · PQARM IMIS{% endblock %}{% block content %}
+<div class="page-heading">
+<div>
+<div class="page-eyebrow">FINDING F-{{ object.pk }} · {{ object.audit.reference }}</div>
+<h1>{{ object.title }}</h1>
+<p>{{ object.audit.office }} · {{ object.classification }}</p>
+</div>
+<div class="button-row">
+<a class="btn btn-outline-secondary" href="{% url 'internalaudit:findings' %}">All findings</a>
+{% if object.status != 'closed' %}
+<a class="btn btn-primary" href="{% url 'internalaudit:finding_edit' object.pk %}">Update analysis</a>
+{% endif %}
+</div>
+</div>
+<div class="details-grid">
+<div>
+<section class="pq-panel mb-4">
+<div class="detail-body">
+<span class="pq-pill mb-4">{{ object.get_status_display }}</span>
+<h2>Finding / nonconformity</h2>
+<p>{{ object.description|linebreaksbr }}</p>
+<h2>Root-cause analysis</h2>
+<p>{{ object.root_cause|default:'Not yet recorded.'|linebreaksbr }}</p>
+{% if object.analysis_method %}
+<p class="text-muted">Method: {{ object.analysis_method }}</p>
+{% endif %}{% if object.closed_at %}
+<p>Closed by {{ object.closed_by }} on {{ object.closed_at|date:'M j, Y' }}.</p>
+{% endif %}
+</div>
+</section>
+<section class="pq-panel mb-4">
+<div class="panel-header">
+<h2>Corrective actions</h2>
+{% if object.status != 'closed' %}
+<a href="{% url 'internalaudit:action_create' %}?finding={{ object.pk }}">Assign an action</a>
+{% endif %}
+</div>
+{% for action in actions %}
+<a class="pq-list-row" href="{% url 'internalaudit:action_detail' action.pk %}">
+<span class="item-copy">
+<strong>{{ action.plan|truncatechars:100 }}</strong>
+<small>{{ action.owner }} · Due {{ action.due_date|date:'M j, Y' }}</small>
+</span>
+<span class="pq-pill{% if action.is_overdue %} overdue{% endif %}">{{ action.get_status_display }}</span>
+</a>
+{% empty %}
+<div class="empty-state">Assign at least one corrective action before verification and closure.</div>
+{% endfor %}
+</section>
+<section class="pq-panel">
+<div class="panel-header">
+<h2>Finding history</h2>
+</div>
+{% include 'workspace/updates.html' %}
+</section>
+</div>
+<section class="pq-panel align-self-start">
+<div class="panel-header">
+<h2>Verification & closure</h2>
+</div>
+<div class="detail-body">
+{% if user.can_verify_findings %}
+<p class="small text-muted">Closure requires a recorded root cause and independent verification of every action.</p>
+<form method="post" action="{% url 'internalaudit:finding_decision' object.pk %}">
+{% csrf_token %}
+<input type="hidden" name="decision" value="{% if object.status == 'closed' %}reopen{% else %}close{% endif %}">
+<label class="form-label" for="finding-decision-note">Decision note</label>
+<textarea class="form-control mb-3" id="finding-decision-note" name="note" rows="4" required>
+</textarea>
+<button class="btn btn-primary">
+{% if object.status == 'closed' %}Reopen finding{% else %}Verify and close finding{% endif %}
+</button>
+</form>
+{% else %}
+<p class="text-muted">Closure is reserved for the Director or a designated ISO verifier.</p>
+{% endif %}
+</div>
+</section>
+</div>
+{% endblock %}

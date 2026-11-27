@@ -98,7 +98,8 @@ class AnnouncementDetailView(LoginRequiredMixin, DetailView):
         return context
 
 
-class AnnouncementCreateView(LoginRequiredMixin, CreateView):
+class AnnouncementCreateView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
+    allowed_roles = [User.ROLE_HEAD, User.ROLE_SECRETARY]
     """Non-Head announcement posts wait for Head approval."""
 
     model = Announcement
@@ -133,7 +134,8 @@ class AnnouncementCreateView(LoginRequiredMixin, CreateView):
         return context
 
 
-class AnnouncementUpdateView(LoginRequiredMixin, UpdateView):
+class AnnouncementUpdateView(LoginRequiredMixin, RoleRequiredMixin, UpdateView):
+    allowed_roles = [User.ROLE_HEAD, User.ROLE_SECRETARY]
     """All roles can update published announcements; only the Head edits any pending post."""
 
     model = Announcement

@@ -1,0 +1,86 @@
+{% extends 'base.html' %}{% block title %}Document versions · PQARM IMIS{% endblock %}{% block content %}
+<div class="page-heading">
+<div>
+<div class="page-eyebrow">{{ document.controlled_code|default:document.reference_number }} · DOCUMENT CONTROL</div>
+<h1>Revision history</h1>
+<p>{{ document.title }}</p>
+</div>
+<a class="btn btn-outline-secondary" href="{% url 'documents:document_detail' document.pk %}">Document details</a>
+</div>
+<div class="details-grid">
+<div>
+{% for version in versions %}
+<section class="pq-panel mb-3">
+<div class="panel-header">
+<h2>Revision {{ version.revision }}</h2>
+<span class="pq-pill">{{ version.get_status_display }}</span>
+</div>
+<div class="detail-body">
+<p>{{ version.change_summary|linebreaksbr }}</p>
+<dl class="detail-meta">
+<div>
+<dt>Prepared by</dt>
+<dd>{{ version.created_by }}</dd>
+</div>
+<div>
+<dt>Created</dt>
+<dd>{{ version.created_at|date:'M j, Y' }}</dd>
+</div>
+<div>
+<dt>Approval date</dt>
+<dd>{{ version.approved_on|date:'M j, Y'|default:'Pending' }}</dd>
+</div>
+<div>
+<dt>Effectivity date</dt>
+<dd>{{ version.effective_on|date:'M j, Y'|default:'Not set' }}</dd>
+</div>
+</dl>
+{% for review in version.reviews.all %}
+<div class="timeline-entry">
+<strong>{{ review.get_decision_display }} &middot; {{ review.reviewer.get_full_name|default:review.reviewer.username }}</strong>
+<p>{{ review.note }}</p>
+<small>{{ review.created_at|date:'M j, Y, g:i A' }}</small>
+</div>
+{% endfor %}
+<div class="button-row">
+<a class="btn btn-outline-secondary" href="{% url 'documents:document_attachment_preview' version.attachment_id %}">Preview file</a>
+<a class="btn btn-outline-secondary" href="{% url 'documents:document_attachment_download' version.attachment_id %}">Download original</a>
+</div>
+{% if version.status == 'draft' %}{% if user.is_director or version.created_by_id == user.pk %}
+<form class="mt-4" method="post" action="{% url 'documents:version_decision' version.pk %}">
+{% csrf_token %}
+<input type="hidden" name="decision" value="review">
+<label class="form-label" for="submit-note-{{ version.pk }}">Submission note</label>
+<textarea id="submit-note-{{ version.pk }}" class="form-control mb-3" name="note" rows="2" required>
+</textarea>
+<button class="btn btn-primary">Submit for review</button>
+</form>
+{% endif %}{% elif version.status == 'review' and user.is_director %}
+<form class="mt-4" method="post" action="{% url 'documents:version_decision' version.pk %}">
+{% csrf_token %}{% include 'workspace/fields.html' with form=decision_form %}
+<button class="btn btn-primary">Record decision</button>
+</form>
+{% endif %}
+</div>
+</section>
+{% empty %}
+<div class="pq-panel empty-state">
+<strong>No controlled revisions yet</strong>Prepare a revision to begin the approval and effectivity history.</div>
+{% endfor %}
+</div>
+{% if can_prepare %}
+<section class="pq-panel align-self-start">
+<div class="panel-header">
+<h2>Prepare a new revision</h2>
+</div>
+<div class="detail-body">
+<p class="small text-muted">The current approved version stays available while this draft is reviewed. Previously released files are retained.</p>
+<form method="post" enctype="multipart/form-data" action="{% url 'documents:version_create' document.pk %}">
+{% csrf_token %}{% include 'workspace/fields.html' with form=version_form %}
+<button class="btn btn-primary">Save draft revision</button>
+</form>
+</div>
+</section>
+{% endif %}
+</div>
+{% endblock %}

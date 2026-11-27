@@ -1,7 +1,8 @@
 import re
 
 from django import forms
-from django.contrib.auth import get_user_model, password_validation
+from django.contrib.auth import get_user_model
+from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 from django.core.exceptions import ValidationError
 
 User = get_user_model()
@@ -18,18 +19,12 @@ def _validate_username_chars(value):
 
 
 class UserCreateForm(forms.ModelForm):
-    """Form used by Head of Office to register new office staff."""
+    """Directors provide identity and role; IMIS alone issues credentials."""
 
-    temporary_password = forms.CharField(
-        label="Temporary Password",
-        widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Minimum 10 characters'}),
-        min_length=10,
-        help_text="Minimum 10 characters with uppercase, lowercase, digit and special character."
-    )
-    confirm_password = forms.CharField(
-        label="Confirm Temporary Password",
-        widget=forms.PasswordInput(attrs={'class': 'form-control'}),
-        min_length=10,
+    email = forms.EmailField(
+        label='Office email',
+        widget=forms.EmailInput(attrs={'class': 'form-control', 'autocomplete': 'email'}),
+        help_text='IMIS emails the username and temporary password directly to this address.',
     )
 
     class Meta:
@@ -56,26 +51,11 @@ class UserCreateForm(forms.ModelForm):
             raise forms.ValidationError("A user with this email address already exists.")
         return email
 
-    def clean(self):
-        cleaned_data = super().clean()
-        pw = cleaned_data.get('temporary_password')
-        confirm = cleaned_data.get('confirm_password')
-
-        if pw and confirm and pw != confirm:
-            self.add_error('confirm_password', "Temporary passwords do not match.")
-
-        # Run Django's full AUTH_PASSWORD_VALIDATORS pipeline
-        if pw:
-            try:
-                password_validation.validate_password(pw)
-            except ValidationError as e:
-                self.add_error('temporary_password', e)
-
-        return cleaned_data
-
     def save(self, commit=True):
         user = super().save(commit=False)
-        user.set_password(self.cleaned_data['temporary_password'])
+        # A form save by itself never creates an account with a chosen password.
+        # The credential-delivery service replaces this only when email succeeds.
+        user.set_unusable_password()
         if commit:
             user.save()
         return user
@@ -86,7 +66,7 @@ class UserRoleEditForm(forms.ModelForm):
 
     class Meta:
         model = User
-        fields = ['first_name', 'last_name', 'email', 'role']
+        fields = ['first_name', 'last_name', 'email', 'role', 'may_verify_findings']
         widgets = {
             'first_name': forms.TextInput(attrs={'class': 'form-control'}),
             'last_name': forms.TextInput(attrs={'class': 'form-control'}),
@@ -97,6 +77,7 @@ class UserRoleEditForm(forms.ModelForm):
     def __init__(self, *args, current_user=None, **kwargs):
         self.current_user = current_user
         super().__init__(*args, **kwargs)
+        self.fields['may_verify_findings'].help_text = 'Allows ISO Staff to verify actions and close findings. Users cannot verify their own corrective actions.'
 
     def clean_email(self):
         email = self.cleaned_data.get('email')
@@ -116,33 +97,23 @@ class UserRoleEditForm(forms.ModelForm):
 
 
 class UserPasswordResetForm(forms.Form):
-    """Form used by Head of Office to reset a staff member's password."""
+    """POST confirmation only; a Director never submits a replacement password."""
 
-    new_password = forms.CharField(
-        label="New Password",
-        widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Minimum 10 characters'}),
-        min_length=10,
-        help_text="Minimum 10 characters with uppercase, lowercase, digit and special character.",
-    )
-    confirm_password = forms.CharField(
-        label="Confirm Password",
-        widget=forms.PasswordInput(attrs={'class': 'form-control'}),
-        min_length=10,
-    )
 
+class AccountAuthenticationForm(AuthenticationForm):
+    def confirm_login_allowed(self, user):
+        super().confirm_login_allowed(user)
+        if user.temporary_password_is_expired:
+            raise ValidationError(
+                'Your temporary password has expired. Ask the PQARM Director to email a new one.',
+                code='temporary_password_expired',
+            )
+
+
+class AccountPasswordChangeForm(PasswordChangeForm):
     def clean(self):
         cleaned_data = super().clean()
-        pw = cleaned_data.get('new_password')
-        confirm = cleaned_data.get('confirm_password')
-
-        if pw and confirm and pw != confirm:
-            self.add_error('confirm_password', "Passwords do not match.")
-
-        # Run Django's full AUTH_PASSWORD_VALIDATORS pipeline
-        if pw:
-            try:
-                password_validation.validate_password(pw)
-            except ValidationError as e:
-                self.add_error('new_password', e)
-
+        password = cleaned_data.get('new_password1')
+        if password and self.user.check_password(password):
+            self.add_error('new_password1', 'Choose a password different from your current or temporary password.')
         return cleaned_data

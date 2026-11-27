@@ -5,11 +5,16 @@ URL configuration for records_system project.
 from django.contrib import admin
 from django.urls import path, include
 from .views import HomeView
+from workspace.views import Dashboard
 from accounts import views as account_views
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('', HomeView.as_view(), name='home'),
+    path('', Dashboard.as_view(), name='home'),
+    path('work/', include('workspace.urls', namespace='workspace')),
+    path('offices/', include('offices.urls', namespace='offices')),
+    path('activities/', include('activities.urls', namespace='activities')),
+    path('internal-audit/', include('internalaudit.urls', namespace='internalaudit')),
     path('accounts/', include('accounts.urls', namespace='accounts')),
     path('documents/', include('documents.urls', namespace='documents')),
     path('announcements/', include('announcements.urls', namespace='announcements')),

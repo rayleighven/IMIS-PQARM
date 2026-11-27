@@ -1,0 +1,204 @@
+{% extends 'base.html' %}{% load static %}
+{% block title %}Overview · PQARM IMIS{% endblock %}
+{% block content %}
+<div class="page-heading">
+<div>
+<div class="page-eyebrow">{{ user.get_role_display|upper }} WORKSPACE</div>
+<h1>Welcome back, {{ user.first_name|default:user.username }}.</h1>
+<p>{{ role_note }}</p>
+</div>
+<div class="button-row">
+{% if not user.is_paascu %}
+<a class="btn btn-outline-secondary" href="{% url 'activities:create' %}">Plan an activity</a>
+<a class="btn btn-primary" href="{% url 'documents:document_create' %}">Register document</a>
+{% endif %}
+</div>
+</div>
+<div class="reporting-toolbar">
+<span class="caption">Your office at a glance <span class="mx-2">·</span> {{ today|date:'l, F j, Y' }}</span>
+<form class="reporting-filters" method="get">
+<label for="dashboard-office">Office</label>
+<select id="dashboard-office" name="office">
+<option value="">All authorized offices</option>
+{% for office in offices %}
+<option value="{{ office.pk }}"{% if selected_office == office.pk|stringformat:'s' %} selected{% endif %}>{{ office.code }}</option>
+{% endfor %}
+</select>
+<label for="period-from">Period</label>
+<input id="period-from" type="date" name="from" value="{{ date_from|date:'Y-m-d' }}" aria-label="Period start">
+<input type="date" name="to" value="{{ date_to|date:'Y-m-d' }}" aria-label="Period end">
+<button class="btn btn-outline-secondary btn-sm">Apply</button>
+</form>
+</div>
+<div class="metrics-grid">
+{% for card in cards %}{% if card.url %}
+<a class="metric-card" href="{{ card.url }}">
+{% else %}
+<div class="metric-card">
+{% endif %}
+<div class="metric-top">
+<span>{{ card.label }}</span>
+<span class="metric-symbol">
+<svg class="pq-icon" aria-hidden="true">
+<use href="#i-{% cycle 'folder' 'repeat' 'check' 'calendar' 'flag' 'chart' %}">
+</use>
+</svg>
+</span>
+</div>
+<div class="metric-value">{{ card.value }}</div>
+<div class="metric-note">{{ card.note }}</div>
+{% if card.url %}
+</a>
+{% else %}
+</div>
+{% endif %}{% endfor %}
+</div>
+<div class="dashboard-columns">
+<section class="pq-panel">
+<div class="panel-header">
+<div>
+<h2>Your attention is needed</h2>
+<div class="panel-subtitle">Assignments, upcoming deadlines and decisions</div>
+</div>
+<a href="{% url 'workspace:my_work' %}">View my work</a>
+</div>
+{% for item in work_items %}
+<a class="pq-list-row" href="{{ item.url }}">
+<span class="item-square">
+<svg class="pq-icon" aria-hidden="true">
+<use href="#i-check">
+</use>
+</svg>
+</span>
+<span class="item-copy">
+<strong>{{ item.title }}</strong>
+<small>{{ item.kind }}{% if item.due %} · Due {{ item.due|date:'M j' }}{% endif %}
+</small>
+</span>
+<span class="pq-pill{% if item.overdue %} overdue{% endif %}">
+{% if item.overdue %}Overdue{% else %}{{ item.status }}{% endif %}
+</span>
+</a>
+{% empty %}
+<div class="empty-state">
+<svg class="pq-icon" aria-hidden="true">
+<use href="#i-check">
+</use>
+</svg>
+<strong>You're all caught up</strong>New assignments and review requests will appear here.</div>
+{% endfor %}
+</section>
+<section class="pq-panel">
+<div class="panel-header">
+<div>
+<h2>Activities overview</h2>
+<div class="panel-subtitle">Top-level activities by current status</div>
+</div>
+<a href="{% url 'activities:list' %}">View activities</a>
+</div>
+{% if chart_data.values %}
+<div class="chart-area">
+<canvas id="activity-chart" role="img" aria-label="Activity totals by status">
+</canvas>
+</div>{{ chart_data|json_script:'activity-chart-data' }}{% else %}
+<div class="empty-state">
+<svg class="pq-icon" aria-hidden="true">
+<use href="#i-chart">
+</use>
+</svg>
+<strong>Ready for your first activity</strong>Plan work to start tracking verified progress.</div>
+{% endif %}
+</section>
+</div>
+<div class="dashboard-columns">
+<section class="pq-panel">
+<div class="panel-header">
+<div>
+<h2>Recently registered documents</h2>
+<div class="panel-subtitle">Records available within your access scope</div>
+</div>
+<a href="{% url 'documents:masterlist' %}">View masterlist</a>
+</div>
+<div class="table-responsive">
+<table class="table">
+<thead>
+<tr>
+<th>Document</th>
+<th>Office</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+{% for doc in recent_documents %}
+<tr>
+<td>
+<a href="{% url 'documents:document_detail' doc.pk %}">{{ doc.title|truncatechars:48 }}</a>
+<span class="subline">{{ doc.controlled_code|default:doc.reference_number }}</span>
+</td>
+<td>{{ doc.office.code|default:'—' }}</td>
+<td>
+<span class="pq-pill">{{ doc.get_status_display }}</span>
+</td>
+</tr>
+{% empty %}
+<tr>
+<td colspan="3" class="empty-state">No documents in the selected scope.</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</section>
+<section class="pq-panel">
+<div class="panel-header">
+<div>
+<h2>Coming up</h2>
+<div class="panel-subtitle">Upcoming activity target dates</div>
+</div>
+<a href="{% url 'workspace:notifications' %}">Notifications</a>
+</div>
+{% for activity in upcoming %}
+<a class="pq-list-row" href="{% url 'activities:detail' activity.pk %}">
+<span class="item-square">
+<svg class="pq-icon" aria-hidden="true">
+<use href="#i-calendar">
+</use>
+</svg>
+</span>
+<span class="item-copy">
+<strong>{{ activity.title }}</strong>
+<small>{{ activity.get_category_display }} · {{ activity.get_status_display }}</small>
+</span>
+<span class="pq-pill neutral">{{ activity.due_date|date:'M j' }}</span>
+</a>
+{% empty %}
+<div class="empty-state">
+<strong>No upcoming deadlines</strong>Your scheduled activities will appear here.</div>
+{% endfor %}
+</section>
+</div>
+{% if recent_updates %}
+<section class="pq-panel">
+<div class="panel-header">
+<h2>Recent office activity</h2>
+<a href="{% url 'auditlog:activity_log_list' %}">View activity log</a>
+</div>
+{% for update in recent_updates %}
+<div class="pq-list-row">
+<span class="item-square">
+<svg class="pq-icon" aria-hidden="true">
+<use href="#i-history">
+</use>
+</svg>
+</span>
+<span class="item-copy">
+<strong>{{ update.get_action_display }}</strong>
+<small>
+{% if update.user %}{{ update.user.get_full_name|default:update.user.username }}{% else %}System{% endif %} · {{ update.target_repr|truncatechars:65 }}</small>
+</span>
+<span class="small text-muted">{{ update.created_at|date:'M j, g:i A' }}</span>
+</div>
+{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

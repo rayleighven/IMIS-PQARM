@@ -1,40 +1,17 @@
-{% extends 'base.html' %}
-
-{% block title %}Account Locked - Office Document Records Management System{% endblock %}
-
-{% block content %}
-<div class="row justify-content-center py-5">
-  <div class="col-12 col-md-8 col-lg-6">
-    <div class="card border-danger shadow-sm">
-      <div class="card-header bg-danger text-white py-3">
-        <h2 class="h5 mb-0 fw-bold d-flex align-items-center">
-          <span class="me-2">🛑</span> Access Temporarily Suspended
-        </h2>
-      </div>
-      <div class="card-body p-4 text-center">
-        <div class="mb-3">
-          <span class="display-4 text-danger">🔒</span>
-        </div>
-        <h3 class="h4 fw-bold text-dark">Account Lockout Active</h3>
-        <p class="text-secondary mt-2">
-          Too many consecutive failed login attempts (5) have been detected.
-          To protect office document security and confidentiality, access from this machine has been locked out for <strong>15 minutes</strong>.
-        </p>
-
-        <div class="alert alert-warning py-2 my-3 text-start small">
-          <strong>Security Protocol:</strong>
-          <ul class="mb-0 ps-3">
-            <li>You may retry sign-in after the 15-minute cool-off period expires.</li>
-            <li>If you have forgotten your password, contact the <strong>Head of Office</strong> to initiate a credential reset.</li>
-          </ul>
-        </div>
-
-        <div class="mt-4">
-          <a href="{% url 'accounts:login' %}" class="btn btn-outline-secondary px-4">Back to Sign In</a>
-          <a href="{% url 'accounts:privacy_notice' %}" class="btn btn-link text-decoration-none">Privacy Notice</a>
-        </div>
-      </div>
-    </div>
+{% extends 'workspace/auth_base.html' %}
+{% block title %}Sign-in temporarily paused · PQARM IMIS{% endblock %}
+{% block auth_card %}
+  <div class="auth-card-heading">
+    <span class="auth-eyebrow">SIGN-IN PROTECTION</span>
+    <h2>Account Lockout <span>Active</span></h2>
+    <p>Access Temporarily Suspended</p>
   </div>
-</div>
+  <div class="auth-recovery-guide">
+    <p>Sign-in is temporarily paused after five failed attempts to help protect your office account.</p>
+    <div class="auth-alert auth-alert-warning" role="status">Wait <strong>15 minutes</strong> before trying again.</div>
+    <p>If you have forgotten your password, ask the <strong>PQARM Director</strong> to email a new temporary password to your registered office address.</p>
+  </div>
+  <a class="auth-submit" href="{% url 'accounts:login' %}">Back to sign in</a>
+  <div class="auth-recovery"><a href="{% url 'accounts:password_help' %}">Get help with your account</a></div>
 {% endblock %}
+{% block card_footnote %}{% endblock %}

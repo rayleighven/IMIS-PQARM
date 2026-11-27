@@ -1,4 +1,4 @@
-﻿{% load static %}
+{% load static %}
 {% load role_tags %}
 <!DOCTYPE html>
 <html lang="en">
@@ -10,194 +10,14 @@
   <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
   <!-- Local Application CSS -->
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="stylesheet" href="{% static 'css/workspace.css' %}">
   {% block extra_head %}{% endblock %}
 </head>
-<body>
-  <!-- Navigation Header with Role-Based Visibility -->
-  <nav class="navbar navbar-expand-lg navbar-light app-navbar sticky-top" aria-label="Primary">
-    <div class="container-fluid px-4 app-shell">
-      <a class="navbar-brand fw-bold d-flex align-items-center app-brand" href="{% url 'home' %}">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-            <path d="M6 3.5h7.5L18 8v12.5H6z"></path>
-            <path d="M13.5 3.5V8H18"></path>
-            <path d="M9 12h6M9 15.5h6"></path>
-          </svg>
-        </span>
-        <span class="brand-copy">
-          <span class="brand-title">Records System</span>
-          <span class="brand-subtitle">Office Management</span>
-        </span>
-      </a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain" aria-controls="navbarMain" aria-expanded="false" aria-label="Toggle navigation">
-        <span class="navbar-toggler-icon"></span>
-      </button>
-
-      <div class="collapse navbar-collapse" id="navbarMain">
-        <ul class="navbar-nav me-auto mb-2 mb-lg-0 app-nav-links">
-          {% if user.is_authenticated %}
-            <li class="nav-item">
-              <a class="nav-link{% if request.resolver_match.url_name == 'home' %} active{% endif %}"
-                 href="{% url 'home' %}"
-                 {% if request.resolver_match.url_name == 'home' %}aria-current="page"{% endif %}>Dashboard</a>
-            </li>
-
-            <li class="nav-item">
-              {% if user.is_head or user.is_secretary %}
-                <a class="nav-link{% if request.resolver_match.namespace == 'documents' %} active{% endif %}"
-                   href="{% url 'documents:document_list' %}"
-                   {% if request.resolver_match.namespace == 'documents' %}aria-current="page"{% endif %}>Documents</a>
-              {% else %}
-                <a class="nav-link{% if request.resolver_match.namespace == 'documents' %} active{% endif %}"
-                   href="{% url 'documents:document_list' %}"
-                   {% if request.resolver_match.namespace == 'documents' %}aria-current="page"{% endif %}>My Documents</a>
-              {% endif %}
-            </li>
-
-            <li class="nav-item">
-              <a class="nav-link{% if request.resolver_match.namespace == 'announcements' %} active{% endif %}"
-                 href="{% url 'announcements:announcement_list' %}"
-                 {% if request.resolver_match.namespace == 'announcements' %}aria-current="page"{% endif %}>Announcements</a>
-            </li>
-
-            <li class="nav-item">
-              <a class="nav-link{% if request.resolver_match.namespace == 'reminders' %} active{% endif %}"
-                 href="{% url 'reminders:reminder_list' %}">
-                {% if user.is_staff_member %}My Reminders{% else %}Reminders{% endif %}
-                {% if reminder_count %}<span class="badge rounded-pill nav-count ms-1">{{ reminder_count }}</span>{% endif %}
-              </a>
-            </li>
-
-            <li class="nav-item">
-              <a class="nav-link{% if request.resolver_match.namespace == 'reports' %} active{% endif %}"
-                 href="{% url 'reports:report_list' %}"
-                 {% if request.resolver_match.namespace == 'reports' %}aria-current="page"{% endif %}>
-                {% if user.is_staff_member %}My Reports{% else %}Reports{% endif %}
-              </a>
-            </li>
-
-            {% if user.is_head or user.is_secretary %}
-              <li class="nav-item">
-                <a class="nav-link{% if request.resolver_match.namespace == 'auditlog' %} active{% endif %}"
-                   href="{% url 'auditlog:activity_log_list' %}"
-                   {% if request.resolver_match.namespace == 'auditlog' %}aria-current="page"{% endif %}>Audit Log</a>
-              </li>
-
-              {% if user.is_head %}
-                <li class="nav-item dropdown">
-                  <a class="nav-link dropdown-toggle{% if request.resolver_match.namespace == 'compliance' %} active{% endif %}"
-                     href="#"
-                     id="complianceDropdown"
-                     role="button"
-                     data-bs-toggle="dropdown"
-                     aria-expanded="false">
-                    Compliance
-                  </a>
-                  <ul class="dropdown-menu nav-dropdown" aria-labelledby="complianceDropdown">
-                    <li>
-                      <a class="dropdown-item{% if request.resolver_match.url_name == 'request_list' or request.resolver_match.url_name == 'request_create' or request.resolver_match.url_name == 'request_edit' or request.resolver_match.url_name == 'request_close' %} active{% endif %}"
-                         href="{% url 'compliance:request_list' %}">Data Subject Requests</a>
-                    </li>
-                    <li><hr class="dropdown-divider"></li>
-                    <li>
-                      <a class="dropdown-item{% if request.resolver_match.url_name == 'retention_list' or request.resolver_match.url_name == 'retention_create' or request.resolver_match.url_name == 'retention_edit' or request.resolver_match.url_name == 'retention_delete' %} active{% endif %}"
-                         href="{% url 'compliance:retention_list' %}">Retention Policies</a>
-                    </li>
-                    <li>
-                      <a class="dropdown-item{% if request.resolver_match.url_name == 'retention_disposal' or request.resolver_match.url_name == 'retention_dispose' %} active{% endif %}"
-                         href="{% url 'compliance:retention_disposal' %}">Retention Disposal</a>
-                    </li>
-                    <li>
-                      <a class="dropdown-item{% if request.resolver_match.url_name == 'breach_list' or request.resolver_match.url_name == 'breach_create' or request.resolver_match.url_name == 'breach_edit' %} active{% endif %}"
-                         href="{% url 'compliance:breach_list' %}">Breach Incidents</a>
-                    </li>
-                  </ul>
-                </li>
-              {% else %}
-                <li class="nav-item">
-                  <a class="nav-link{% if request.resolver_match.namespace == 'compliance' %} active{% endif %}"
-                     href="{% url 'compliance:request_list' %}"
-                     {% if request.resolver_match.namespace == 'compliance' %}aria-current="page"{% endif %}>Compliance</a>
-                </li>
-              {% endif %}
-            {% endif %}
-
-            {% if user.is_head %}
-              <li class="nav-item dropdown">
-                <a class="nav-link dropdown-toggle{% if request.resolver_match.namespace == 'backups' or request.resolver_match.url_name == 'user_list' or request.resolver_match.url_name == 'user_create' or request.resolver_match.url_name == 'user_role_edit' or request.resolver_match.url_name == 'user_reset_password' or request.resolver_match.url_name == 'user_toggle_active' %} active{% endif %}"
-                   href="#"
-                   id="adminDropdown"
-                   role="button"
-                   data-bs-toggle="dropdown"
-                   aria-expanded="false">
-                  Administration
-                </a>
-                <ul class="dropdown-menu nav-dropdown" aria-labelledby="adminDropdown">
-                  <li>
-                    <a class="dropdown-item{% if request.resolver_match.url_name == 'user_list' or request.resolver_match.url_name == 'user_create' or request.resolver_match.url_name == 'user_role_edit' or request.resolver_match.url_name == 'user_reset_password' or request.resolver_match.url_name == 'user_toggle_active' %} active{% endif %}"
-                       href="{% url 'accounts:user_list' %}">User Management</a>
-                  </li>
-                  <li>
-                    <a class="dropdown-item{% if request.resolver_match.namespace == 'backups' %} active{% endif %}"
-                       href="{% url 'backups:backup_list' %}">Backups</a>
-                  </li>
-                </ul>
-              </li>
-            {% endif %}
-
-          {% else %}
-            <li class="nav-item">
-              <a class="nav-link{% if request.resolver_match.url_name == 'privacy_notice' %} active{% endif %}"
-                 href="{% url 'accounts:privacy_notice' %}"
-                 {% if request.resolver_match.url_name == 'privacy_notice' %}aria-current="page"{% endif %}>Privacy Notice</a>
-            </li>
-          {% endif %}
-        </ul>
-
-        <ul class="navbar-nav ms-auto align-items-lg-center app-nav-user">
-          {% if user.is_authenticated %}
-            <li class="nav-item dropdown">
-              <a class="nav-link dropdown-toggle d-flex align-items-center user-trigger" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for {{ user.get_full_name|default:user.username }}" title="{{ user.get_full_name|default:user.username }}">
-                <span class="user-avatar" aria-hidden="true">{{ user.username|slice:":1"|upper }}</span>
-                <span class="user-identity">
-                  <span class="user-name">{{ user.get_full_name|default:user.username }}</span>
-                  <span class="user-role">{{ user.get_role_display }}</span>
-                </span>
-              </a>
-              <ul class="dropdown-menu dropdown-menu-end shadow-sm user-menu" aria-labelledby="userDropdown">
-                <li><h6 class="dropdown-header">Signed in as @{{ user.username }}</h6></li>
-                <li>
-                  <a class="dropdown-item" href="{% url 'accounts:password_change' %}">Change Password</a>
-                </li>
-                <li>
-                  <a class="dropdown-item d-flex align-items-center justify-content-between gap-2" href="{% url 'accounts:privacy_notice' %}">
-                    <span>Privacy Notice</span>
-                    {% if user.privacy_accepted_at %}
-                      <span class="badge bg-success-subtle text-success border border-success-subtle">Accepted</span>
-                    {% endif %}
-                  </a>
-                </li>
-                <li><hr class="dropdown-divider"></li>
-                <li>
-                  <form method="post" action="{% url 'accounts:logout' %}" class="px-3 py-1">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-outline-danger btn-sm w-100">Sign Out</button>
-                  </form>
-                </li>
-              </ul>
-            </li>
-          {% else %}
-            <li class="nav-item">
-              <a class="btn btn-primary btn-sm px-3 nav-signin" href="{% url 'accounts:login' %}">Sign In</a>
-            </li>
-          {% endif %}
-        </ul>
-      </div>
-    </div>
-  </nav>
+<body class="{% if user.is_authenticated and not user.must_change_password %}workspace-body{% else %}public-body{% endif %}">
+  {% include 'workspace/navigation.html' %}
 
   <!-- Flash Messages -->
-  <div class="container-fluid px-4 app-shell mt-3">
+  <div class="container-fluid px-4 app-shell flash-messages mt-3">
     {% if messages %}
       {% for message in messages %}
         <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show app-alert" role="alert">
@@ -209,7 +29,7 @@
   </div>
 
   <!-- Main Content Body -->
-  <main class="main-content container-fluid px-4 py-3 app-shell">
+  <main id="main-content" class="main-content container-fluid px-4 py-3 app-shell">
     {% block content %}
     {% endblock %}
   </main>
@@ -217,7 +37,7 @@
   <!-- Footer -->
   <footer class="footer py-3 text-center text-muted small">
     <div class="container-fluid px-4 app-shell d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2">
-      <span>Office Document Records Management System &copy; 2026. Offline-ready Intranet.</span>
+      <span>PQARM IMIS &copy; 2026 &middot; Holy Name University</span>
       <span>
         <a href="{% url 'accounts:privacy_notice' %}" class="footer-link">Data Privacy Notice</a>
       </span>
@@ -229,6 +49,7 @@
   <script src="{% static 'vendor/chart.umd.min.js' %}"></script>
   <!-- Local Application Scripts -->
   <script src="{% static 'js/app.js' %}"></script>
+  <script src="{% static 'js/workspace.js' %}"></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>

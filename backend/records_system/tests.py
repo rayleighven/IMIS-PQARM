@@ -2,7 +2,7 @@ from datetime import timedelta
 from urllib.parse import parse_qs, urlparse
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -15,6 +15,7 @@ from reminders.services import get_reminders_for
 User = get_user_model()
 
 
+@override_settings(ROOT_URLCONF='records_system.test_urls')
 class DashboardTestBase(TestCase):
     """Shared office fixture: accessible, manager-only and hidden documents."""
 
@@ -23,19 +24,19 @@ class DashboardTestBase(TestCase):
         self.today = timezone.localdate()
 
         self.head = User.objects.create_user(
-            username='dash_head', password='Password123',
+            username='dash_head', password='Password123!',
             role=User.ROLE_HEAD, privacy_accepted_at=now,
         )
         self.secretary = User.objects.create_user(
-            username='dash_secretary', password='Password123',
+            username='dash_secretary', password='Password123!',
             role=User.ROLE_SECRETARY, privacy_accepted_at=now,
         )
         self.staff_a = User.objects.create_user(
-            username='dash_staff_a', password='Password123',
+            username='dash_staff_a', password='Password123!',
             role=User.ROLE_STAFF, privacy_accepted_at=now,
         )
         self.staff_b = User.objects.create_user(
-            username='dash_staff_b', password='Password123',
+            username='dash_staff_b', password='Password123!',
             role=User.ROLE_STAFF, privacy_accepted_at=now,
         )
 
@@ -140,7 +141,7 @@ class DashboardAccessAndRoleTests(DashboardTestBase):
         self.assertEqual(cards['total']['value'], 2)
         self.assertEqual(cards['incoming']['value'], 1)
         self.assertEqual(cards['outgoing']['value'], 1)
-        self.assertEqual(cards['in_progress']['value'], 1)
+        self.assertEqual(cards['processing']['value'], 1)
         self.assertEqual(cards['completed']['value'], 0)
         self.assertEqual(cards['overdue']['value'], 2)  # inclusive of old overdue
 
@@ -165,7 +166,7 @@ class DashboardAccessAndRoleTests(DashboardTestBase):
         self.assertEqual(cards['total']['value'], 3)
         self.assertEqual(cards['incoming']['value'], 1)
         self.assertEqual(cards['outgoing']['value'], 2)
-        self.assertEqual(cards['in_progress']['value'], 1)
+        self.assertEqual(cards['processing']['value'], 1)
         self.assertEqual(cards['completed']['value'], 1)
         self.assertEqual(cards['overdue']['value'], 2)
 

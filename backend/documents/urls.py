@@ -1,9 +1,18 @@
 from django.urls import path
 from . import views
+from . import control_views
 
 app_name = 'documents'
 
 urlpatterns = [
+    path('masterlist/', control_views.Masterlist.as_view(), name='masterlist'),
+    path('requests/', control_views.RequestList.as_view(), name='request_list'),
+    path('requests/new/', control_views.RequestCreate.as_view(), name='request_create'),
+    path('requests/<int:pk>/', control_views.RequestDetail.as_view(), name='request_detail'),
+    path('requests/<int:pk>/transition/', control_views.RequestTransition.as_view(), name='request_transition'),
+    path('<int:pk>/versions/', control_views.VersionList.as_view(), name='versions'),
+    path('<int:pk>/versions/new/', control_views.VersionCreate.as_view(), name='version_create'),
+    path('versions/<int:pk>/decision/', control_views.VersionDecision.as_view(), name='version_decision'),
     path('', views.DocumentListView.as_view(), name='document_list'),
     path('create/', views.DocumentCreateView.as_view(), name='document_create'),
     path('<int:pk>/approve/', views.DocumentApproveView.as_view(), name='document_approve'),

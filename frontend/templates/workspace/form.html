@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}{{ page_title }} · PQARM IMIS{% endblock %}
+{% block content %}
+<div class="form-layout">
+<div class="page-heading">
+<div>
+<div class="page-eyebrow">PQARM WORKSPACE</div>
+<h1>{{ page_title }}</h1>
+<p>{{ page_description }}</p>
+</div>
+</div>
+<div class="pq-panel form-panel">
+<form method="post" enctype="multipart/form-data">
+{% csrf_token %}{% include 'workspace/fields.html' %}
+<div class="form-actions">
+<button class="btn btn-primary" type="submit">Save record</button>
+<a class="btn btn-outline-secondary" href="{% url 'workspace:my_work' %}">Back to my work</a>
+</div>
+</form>
+</div>
+</div>
+{% endblock %}

@@ -38,7 +38,7 @@ class DocumentModelTests(TestCase):
         now = timezone.now()
         self.head_user = User.objects.create_user(
             username='head_test',
-            password='Password123',
+            password='Password123!',
             role=User.ROLE_HEAD,
             privacy_accepted_at=now
         )
@@ -170,25 +170,25 @@ class DocumentVisibilityAndPermissionTests(TestCase):
         now = timezone.now()
         self.head = User.objects.create_user(
             username='head_user',
-            password='Password123',
+            password='Password123!',
             role=User.ROLE_HEAD,
             privacy_accepted_at=now
         )
         self.secretary = User.objects.create_user(
             username='sec_user',
-            password='Password123',
+            password='Password123!',
             role=User.ROLE_SECRETARY,
             privacy_accepted_at=now
         )
         self.staff_a = User.objects.create_user(
             username='staff_a',
-            password='Password123',
+            password='Password123!',
             role=User.ROLE_STAFF,
             privacy_accepted_at=now
         )
         self.staff_b = User.objects.create_user(
             username='staff_b',
-            password='Password123',
+            password='Password123!',
             role=User.ROLE_STAFF,
             privacy_accepted_at=now
         )
@@ -296,9 +296,11 @@ class DocumentVisibilityAndPermissionTests(TestCase):
         # Deleted records list returns 403 Forbidden
         self.assertEqual(self.client.get(reverse('documents:document_deleted_list')).status_code, 403)
 
-    def test_head_and_secretary_can_soft_delete_and_restore(self):
+    def test_only_director_can_soft_delete_and_restore(self):
         self.client.force_login(self.secretary)
         delete_url = reverse('documents:document_delete', args=[self.doc1.pk])
+        self.assertEqual(self.client.post(delete_url).status_code, 403)
+        self.client.force_login(self.head)
 
         # Execute soft delete
         resp = self.client.post(delete_url, follow=True)
@@ -306,7 +308,7 @@ class DocumentVisibilityAndPermissionTests(TestCase):
 
         self.doc1.refresh_from_db()
         self.assertTrue(self.doc1.is_deleted)
-        self.assertEqual(self.doc1.deleted_by, self.secretary)
+        self.assertEqual(self.doc1.deleted_by, self.head)
         self.assertIsNotNone(self.doc1.deleted_at)
 
         # Doc 1 is removed from normal document list
@@ -358,9 +360,9 @@ class DocumentVisibilityAndPermissionTests(TestCase):
 class DocumentWorkflowTests(TestCase):
     def setUp(self):
         now = timezone.now()
-        self.head = User.objects.create_user('workflow_head', password='Password123', role=User.ROLE_HEAD, privacy_accepted_at=now)
-        self.staff = User.objects.create_user('workflow_staff', password='Password123', role=User.ROLE_STAFF, privacy_accepted_at=now)
-        self.other_staff = User.objects.create_user('workflow_other', password='Password123', role=User.ROLE_STAFF, privacy_accepted_at=now)
+        self.head = User.objects.create_user('workflow_head', password='Password123!', role=User.ROLE_HEAD, privacy_accepted_at=now)
+        self.staff = User.objects.create_user('workflow_staff', password='Password123!', role=User.ROLE_STAFF, privacy_accepted_at=now)
+        self.other_staff = User.objects.create_user('workflow_other', password='Password123!', role=User.ROLE_STAFF, privacy_accepted_at=now)
         self.doc = Document.objects.create(
             title='Workflow record', party='Sender', date_received_sent=timezone.localdate(),
             created_by=self.head, reference_number='DOC-2026-7101',
@@ -449,7 +451,7 @@ class DocumentWorkflowTests(TestCase):
         attachment = DocumentAttachment.objects.get(document=self.doc)
         url = reverse('documents:document_attachment_download', args=[attachment.pk])
         self.client.force_login(self.other_staff)
-        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.get(url).status_code, 404)
         self.client.force_login(self.head)
         download = self.client.get(url)
         self.assertEqual(download.status_code, 200)
@@ -470,14 +472,17 @@ class DocumentWorkflowTests(TestCase):
         self.assertEqual(too_large.status_code, 302)
         self.assertFalse(DocumentAttachment.objects.exists())
 
-    def test_staff_cannot_assign_and_can_update_only_visible_documents(self):
+    def test_staff_cannot_assign_or_change_controlled_status(self):
         self.client.force_login(self.staff)
         response = self.client.post(reverse('documents:document_assign', args=[self.doc.pk]), {'assigned_to': self.staff.pk})
         self.assertEqual(response.status_code, 403)
-        self.assertEqual(self.client.post(reverse('documents:document_status', args=[self.doc.pk]), {'status': 'Completed'}).status_code, 404)
+        status_url = reverse('documents:document_status', args=[self.doc.pk])
+        self.assertEqual(self.client.post(status_url, {'status': 'Completed'}).status_code, 403)
         self.doc.assigned_to = self.staff
         self.doc.save(update_fields=['assigned_to'])
-        self.assertEqual(self.client.post(reverse('documents:document_status', args=[self.doc.pk]), {'status': 'Completed'}).status_code, 302)
+        self.assertEqual(self.client.post(status_url, {'status': 'Completed'}).status_code, 403)
+        self.client.force_login(self.head)
+        self.assertEqual(self.client.post(status_url, {'status': 'Completed'}).status_code, 302)
         self.assertTrue(DocumentHistory.objects.filter(document=self.doc, action=DocumentHistory.ACTION_STATUS_CHANGED).exists())
 
 
@@ -510,20 +515,20 @@ class DocumentUploadedFilePreviewPrintTests(TestCase):
         now = timezone.now()
         cls.head = User.objects.create_user(
             username='head_up_preview',
-            password='Password123',
+            password='Password123!',
             role=User.ROLE_HEAD,
             privacy_accepted_at=now,
         )
         cls.staff = User.objects.create_user(
             username='staff_up_preview',
-            password='Password123',
+            password='Password123!',
             role=User.ROLE_STAFF,
             privacy_accepted_at=now,
         )
 
         today = timezone.localdate()
         cls.doc = Document.objects.create(
-            title="Official Approved Document",
+            title="Official Approved Document", access_scope="office",
             doc_type=Document.TYPE_MEMO,
             direction=Document.DIR_INCOMING,
             party="Governor Office",

@@ -1,0 +1,15 @@
+<form method="get" class="filter-bar">
+<label class="visually-hidden" for="list-query">Search records</label>
+<input id="list-query" class="form-control" name="q" value="{{ request.GET.q }}" placeholder="Search records…">
+{% if statuses %}
+<label class="visually-hidden" for="list-status">Status</label>
+<select id="list-status" name="status" class="form-select">
+<option value="">All statuses</option>
+{% for value,label in statuses %}
+<option value="{{ value }}"{% if request.GET.status == value %} selected{% endif %}>{{ label }}</option>
+{% endfor %}
+</select>
+{% endif %}
+<button class="btn btn-outline-secondary" type="submit">Apply filters</button>
+<a class="small" href="{{ request.path }}">Reset</a>
+</form>

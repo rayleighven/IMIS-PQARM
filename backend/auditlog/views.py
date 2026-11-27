@@ -17,7 +17,7 @@ class ActivityLogListView(LoginRequiredMixin, RoleRequiredMixin, ListView):
     template_name = 'auditlog/activity_log_list.html'
     context_object_name = 'logs'
     paginate_by = 25
-    allowed_roles = [User.ROLE_HEAD, User.ROLE_SECRETARY]
+    allowed_roles = [User.ROLE_HEAD]
 
     def get_queryset(self):
         qs = ActivityLog.objects.select_related('user')

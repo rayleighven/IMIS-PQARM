@@ -1,9 +1,10 @@
 from django.contrib import messages
-from django.contrib.auth import get_user_model, update_session_auth_hash
+from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import LoginView, LogoutView, PasswordChangeView
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views import View
 from django.views.generic import CreateView, FormView, ListView, TemplateView, UpdateView
@@ -11,7 +12,11 @@ from django.views.generic import CreateView, FormView, ListView, TemplateView, U
 from auditlog.models import ActivityLog
 from auditlog.services import log_action
 
-from .forms import UserCreateForm, UserPasswordResetForm, UserRoleEditForm
+from .credentials import CredentialDeliveryError, credential_email_issue, issue_account_credentials
+from .forms import (
+    AccountAuthenticationForm, AccountPasswordChangeForm,
+    UserCreateForm, UserPasswordResetForm, UserRoleEditForm,
+)
 from .permissions import RoleRequiredMixin
 
 User = get_user_model()
@@ -19,8 +24,14 @@ User = get_user_model()
 
 class AccountLoginView(LoginView):
     """Sign-in view with brute-force protection handled by django-axes."""
-    template_name = 'accounts/login.html'
+    template_name = 'workspace/login.html'
     redirect_authenticated_user = True
+    authentication_form = AccountAuthenticationForm
+
+    def get_success_url(self):
+        if self.request.user.must_change_password:
+            return reverse('accounts:password_change')
+        return super().get_success_url()
 
     def form_valid(self, form):
         response = super().form_valid(form)
@@ -32,7 +43,7 @@ class AccountLoginView(LoginView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['title'] = 'Sign In - Office Records System'
+        context['title'] = 'Sign In · PQARM IMIS'
         return context
 
 
@@ -50,6 +61,11 @@ class AccountLogoutView(LogoutView):
             # Log while the user is still attached to the request.
             log_action(request, ActivityLog.ACTION_LOGOUT, request.user, 'User signed out.')
         return super().post(request, *args, **kwargs)
+
+
+class AccountPasswordHelpView(TemplateView):
+    """Explain the existing Director-assisted emailed reset process."""
+    template_name = 'workspace/password_help.html'
 
 
 class PrivacyNoticeView(TemplateView):
@@ -76,15 +92,26 @@ class PrivacyAcceptView(LoginRequiredMixin, View):
 class UserPasswordChangeView(LoginRequiredMixin, PasswordChangeView):
     """Allows any authenticated user to update their own password."""
     template_name = 'accounts/password_change.html'
+    form_class = AccountPasswordChangeForm
     success_url = reverse_lazy('home')
 
     def form_valid(self, form):
-        response = super().form_valid(form)
-        update_session_auth_hash(self.request, form.user)
-        log_action(
-            self.request, ActivityLog.ACTION_PASSWORD_CHANGE, form.user,
-            'User changed their own password.',
-        )
+        with transaction.atomic():
+            current_user = User.objects.select_for_update().get(pk=form.user.pk)
+            if current_user.password != form.user.password:
+                form.add_error(None, 'Your credentials changed during this request. Sign in again before changing your password.')
+                return self.form_invalid(form)
+            if current_user.temporary_password_is_expired:
+                form.add_error(None, 'Your temporary password has expired. Ask the PQARM Director to email a new one.')
+                return self.form_invalid(form)
+            form.user = current_user
+            form.user.must_change_password = False
+            form.user.temporary_password_expires_at = None
+            response = super().form_valid(form)
+            log_action(
+                self.request, ActivityLog.ACTION_PASSWORD_CHANGE, form.user,
+                'User changed their own password.',
+            )
         messages.success(self.request, "Your password has been changed successfully.")
         return response
 
@@ -107,24 +134,29 @@ class UserListView(LoginRequiredMixin, RoleRequiredMixin, ListView):
 
 
 class UserCreateView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
-    """Creates a new user account with initial role and temporary password (Head role only)."""
+    """Register a user and email a system-generated password directly to them."""
     model = User
     form_class = UserCreateForm
     template_name = 'accounts/user_create.html'
     success_url = reverse_lazy('accounts:user_list')
     allowed_roles = [User.ROLE_HEAD]
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['email_setup_issue'] = credential_email_issue()
+        return context
+
     def form_valid(self, form):
-        response = super().form_valid(form)
-        log_action(
-            self.request, ActivityLog.ACTION_USER_CREATE, self.object,
-            f"Created account with role {self.object.get_role_display()}.",
-        )
+        try:
+            self.object = issue_account_credentials(form.save(commit=False), self.request)
+        except CredentialDeliveryError as exc:
+            form.add_error(None, f'{exc} The account was not created.')
+            return self.form_invalid(form)
         messages.success(
             self.request,
-            f"Account for '{self.object.username}' ({self.object.get_role_display()}) created successfully."
+            f"Account '{self.object.username}' created. IMIS emailed sign-in details directly to the user."
         )
-        return response
+        return redirect(self.success_url)
 
 
 class UserRoleEditView(LoginRequiredMixin, RoleRequiredMixin, UpdateView):
@@ -179,29 +211,30 @@ class UserToggleActiveView(LoginRequiredMixin, RoleRequiredMixin, View):
 
 
 class UserResetPasswordView(LoginRequiredMixin, RoleRequiredMixin, FormView):
-    """Allows Head to reset a user's password directly."""
+    """Email a fresh temporary password without exposing it to the Director."""
     form_class = UserPasswordResetForm
     template_name = 'accounts/user_reset_password.html'
     success_url = reverse_lazy('accounts:user_list')
     allowed_roles = [User.ROLE_HEAD]
 
-    def dispatch(self, request, *args, **kwargs):
-        self.target_user = get_object_or_404(User, pk=self.kwargs['pk'])
-        return super().dispatch(request, *args, **kwargs)
+    def get_target_user(self):
+        if not hasattr(self, 'target_user'):
+            self.target_user = get_object_or_404(User, pk=self.kwargs['pk'])
+        return self.target_user
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['target_user'] = self.target_user
-        context['title'] = f"Reset Password: {self.target_user.username}"
+        target = self.get_target_user()
+        context['target_user'] = target
+        context['title'] = f"Reset Password: {target.username}"
+        context['email_setup_issue'] = credential_email_issue()
         return context
 
     def form_valid(self, form):
-        new_password = form.cleaned_data['new_password']
-        self.target_user.set_password(new_password)
-        self.target_user.save()
-        log_action(
-            self.request, ActivityLog.ACTION_PASSWORD_RESET, self.target_user,
-            'Password reset by Head of Office.',
-        )
-        messages.success(self.request, f"Password for user '{self.target_user.username}' was reset successfully.")
+        try:
+            self.target_user = issue_account_credentials(self.get_target_user(), self.request)
+        except CredentialDeliveryError as exc:
+            form.add_error(None, f'{exc} The existing password was not changed.')
+            return self.form_invalid(form)
+        messages.success(self.request, f"IMIS emailed a new temporary password directly to '{self.target_user.username}'.")
         return super().form_valid(form)

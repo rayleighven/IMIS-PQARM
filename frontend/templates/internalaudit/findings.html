@@ -1,0 +1,49 @@
+{% extends 'base.html' %}{% block title %}Audit findings · PQARM IMIS{% endblock %}{% block content %}
+<div class="page-heading">
+<div>
+<div class="page-eyebrow">ISO ASSURANCE</div>
+<h1>Audit findings</h1>
+<p>Nonconformities, root-cause analysis and verified closure.</p>
+</div>
+<div class="button-row">
+<a class="btn btn-outline-secondary" href="{% url 'workspace:reports' %}?dataset=findings">Export findings</a>
+<a class="btn btn-primary" href="{% url 'internalaudit:finding_create' %}">Record finding</a>
+</div>
+</div>
+<div class="pq-panel">
+{% include 'workspace/filters.html' %}
+<div class="table-responsive">
+<table class="table">
+<thead>
+<tr>
+<th>Finding</th>
+<th>Audit</th>
+<th>Office</th>
+<th>Classification</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+{% for finding in object_list %}
+<tr>
+<td>
+<a href="{% url 'internalaudit:finding_detail' finding.pk %}">{{ finding.title }}</a>
+</td>
+<td>{{ finding.audit.reference }}</td>
+<td>{{ finding.audit.office.code }}</td>
+<td>{{ finding.classification }}</td>
+<td>
+<span class="pq-pill">{{ finding.get_status_display }}</span>
+</td>
+</tr>
+{% empty %}
+<tr>
+<td colspan="5" class="empty-state">No findings match the selected filters.</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% include 'workspace/pagination.html' %}
+</div>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends 'base.html' %}{% block title %}CA-{{ object.pk }} · PQARM IMIS{% endblock %}{% block content %}
+<div class="page-heading">
+<div>
+<div class="page-eyebrow">CORRECTIVE ACTION · CA-{{ object.pk|stringformat:'04d' }}</div>
+<h1>Corrective action</h1>
+<p>{{ object.owner }} · Target {{ object.due_date|date:'F j, Y' }}</p>
+</div>
+<a class="btn btn-outline-secondary" href="{% url 'internalaudit:actions' %}">All actions</a>
+</div>
+<div class="details-grid">
+<div>
+<section class="pq-panel mb-4">
+<div class="detail-body">
+<span class="pq-pill mb-4">{{ object.get_status_display }}</span>
+<h2>Action plan</h2>
+<p>{{ object.plan|linebreaksbr }}</p>
+{% if user.is_director or user.is_iso %}
+<p>Finding: <a href="{% url 'internalaudit:finding_detail' object.finding_id %}">{{ object.finding.title }}</a>
+</p>
+{% endif %}
+<h2>Implementation</h2>
+<p>{{ object.implementation|default:'Implementation has not been submitted yet.'|linebreaksbr }}</p>
+{% if object.evidence_version and can_view_evidence %}
+<p>Evidence: <a href="{% url 'documents:versions' object.evidence_version.document_id %}">{{ object.evidence_version }}</a>
+</p>
+{% endif %}{% if object.verified_by %}
+<p>Verified by <strong>{{ object.verified_by }}</strong> on {{ object.verified_at|date:'M j, Y' }}.</p>
+{% endif %}
+</div>
+</section>
+<section class="pq-panel">
+<div class="panel-header">
+<h2>Action history</h2>
+</div>
+{% include 'workspace/updates.html' %}
+</section>
+</div>
+<section class="pq-panel align-self-start">
+<div class="panel-header">
+<h2>Update / verify action</h2>
+</div>
+<div class="detail-body">
+{% if transition_form.fields.status.choices %}
+<form method="post" action="{% url 'internalaudit:action_transition' object.pk %}">
+{% csrf_token %}{% include 'workspace/fields.html' with form=transition_form %}
+<button class="btn btn-primary">Record update</button>
+</form>
+{% else %}
+<p class="text-muted">
+{% if object.status == 'review' %}Awaiting an authorized verifier who did not implement this action.{% else %}No actions are currently available to your role.{% endif %}
+</p>
+{% endif %}
+</div>
+</section>
+</div>
+{% endblock %}

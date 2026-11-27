@@ -1,0 +1,12 @@
+{% if is_paginated %}
+<div class="pagination-bar">
+<span>{{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ paginator.count }} records</span>
+<div class="button-row">
+{% if page_obj.has_previous %}
+<a class="btn btn-outline-secondary btn-sm" href="{% querystring page=page_obj.previous_page_number %}">Previous</a>
+{% endif %}{% if page_obj.has_next %}
+<a class="btn btn-outline-secondary btn-sm" href="{% querystring page=page_obj.next_page_number %}">Next</a>
+{% endif %}
+</div>
+</div>
+{% endif %}

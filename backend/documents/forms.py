@@ -16,7 +16,7 @@ class DocumentForm(forms.ModelForm):
 
     class Meta:
         model = Document
-        fields = ['title', 'doc_type', 'date_received_sent', 'status', 'remarks']
+        fields = ['title', 'controlled_code', 'office', 'doc_type', 'date_received_sent', 'due_date', 'access_scope', 'authorized_personnel', 'status', 'remarks']
         widgets = {
             'title': forms.TextInput(attrs={'class': 'form-control'}),
             'doc_type': forms.Select(attrs={'class': 'form-select'}),
@@ -28,12 +28,27 @@ class DocumentForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         user = kwargs.pop('user', None)
         super().__init__(*args, **kwargs)
+        from offices.models import Office
+        self.fields['office'].queryset = Office.objects.filter(is_active=True)
+        for name in ('controlled_code', 'office', 'due_date', 'access_scope'):
+            self.fields[name].widget.attrs['class'] = 'form-select' if name in ('office', 'access_scope') else 'form-control'
+        self.fields['due_date'].widget = forms.DateInput(attrs={'type': 'date', 'class': 'form-control'})
+        self.fields['access_scope'].required = False
+        self.fields['status'].required = False
         self.fields['title'].label = 'Document Title / Subject'
         self.fields['date_received_sent'].label = 'Date Registered'
         self.fields['remarks'].label = 'Description / Remarks'
 
         is_head = bool(user and getattr(user, 'is_head', False))
-        if self.instance.pk and not is_head:
+        if not is_head:
+            self.fields.pop('authorized_personnel')
+            if self.instance.pk:
+                self.fields.pop('access_scope')
+        else:
+            self.fields['authorized_personnel'].queryset = User.objects.filter(is_active=True)
+            self.fields['authorized_personnel'].widget.attrs['class'] = 'form-select'
+            self.fields['authorized_personnel'].help_text = 'Grant additional personnel access without changing the primary assignee.'
+        if not is_head:
             self.fields.pop('status')
 
         if not self.instance.pk or is_head:
@@ -49,6 +64,12 @@ class DocumentForm(forms.ModelForm):
             self.initial['date_received_sent'] = timezone.localdate().strftime('%Y-%m-%d')
         if not self.instance.pk and not self.initial.get('status'):
             self.initial['status'] = Document.STATUS_PENDING
+
+    def clean_access_scope(self):
+        return self.cleaned_data.get('access_scope') or self.instance.access_scope or 'registry'
+
+    def clean_status(self):
+        return self.cleaned_data.get('status') or self.instance.status or Document.STATUS_PENDING
 
     def clean_attachment(self):
         upload = self.cleaned_data.get('attachment')

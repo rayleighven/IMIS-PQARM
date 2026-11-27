@@ -243,7 +243,7 @@ class RetentionDisposalListView(HeadRequiredViewMixin, ListView):
         }
         due = []
         for doc in (
-            Document.objects.filter(status=Document.STATUS_ARCHIVED)
+            Document.objects.filter(status=Document.STATUS_ARCHIVED, versions__isnull=True)
             .select_related('assigned_to')
             .order_by('date_received_sent', '-pk')
         ):
@@ -269,7 +269,13 @@ class RetentionDisposeView(HeadRequiredViewMixin, View):
         document = get_object_or_404(
             Document.objects.filter(status=Document.STATUS_ARCHIVED), pk=pk
         )
-        dispose_document(document, request.user)
+        from django.core.exceptions import ValidationError
+        from django.db.models.deletion import ProtectedError
+        try:
+            dispose_document(document, request.user)
+        except (ValidationError, ProtectedError):
+            messages.error(request, 'This record cannot be disposed of. Controlled versions and linked workflow records must be retained.')
+            return redirect('compliance:retention_disposal')
         messages.success(
             request,
             f'Document {document.reference_number} disposed of (retention expired).',

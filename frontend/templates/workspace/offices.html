@@ -1,0 +1,54 @@
+{% extends 'base.html' %}{% block title %}Office directory · PQARM IMIS{% endblock %}{% block content %}
+<div class="page-heading">
+<div>
+<div class="page-eyebrow">DIRECTORY</div>
+<h1>University offices</h1>
+<p>Responsible offices, document sources and submission contacts.</p>
+</div>
+{% if user.is_director or user.is_secretary %}
+<a class="btn btn-primary" href="{% url 'offices:create' %}">Add office</a>
+{% endif %}
+</div>
+<div class="pq-panel">
+{% include 'workspace/filters.html' %}
+<div class="table-responsive">
+<table class="table">
+<thead>
+<tr>
+<th>Office</th>
+<th>Contact person</th>
+<th>Email</th>
+<th>Status</th>
+<th>
+</th>
+</tr>
+</thead>
+<tbody>
+{% for office in object_list %}
+<tr>
+<td>
+<strong>{{ office.name }}</strong>
+<span class="subline">{{ office.code }}</span>
+</td>
+<td>{{ office.contact_person|default:'—' }}</td>
+<td>{{ office.email|default:'—' }}</td>
+<td>
+<span class="pq-pill">{{ office.is_active|yesno:'Active,Inactive' }}</span>
+</td>
+<td>
+{% if user.is_director or user.is_secretary %}
+<a href="{% url 'offices:edit' office.pk %}">Edit</a>
+{% endif %}
+</td>
+</tr>
+{% empty %}
+<tr>
+<td colspan="5" class="empty-state">Add your first responsible office to begin registering requests and audits.</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% include 'workspace/pagination.html' %}
+</div>
+{% endblock %}

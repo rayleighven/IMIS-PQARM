@@ -1,154 +1,96 @@
-# Production Deployment Guide: Windows Server
+# PQARM IMIS deployment on Windows
 
-This guide outlines deploying the Office Document Records Management System to a Windows office server without active internet connectivity.
+This application uses **Django, PostgreSQL and Waitress on port 8081**. Keep deployment inside this project's directory. Do not reuse another system's database, credentials, server port or scheduled tasks.
 
-## Prerequisites on Windows Server
+## Dedicated database (fresh installations only)
 
-1. **Python 3.12+ (64-bit)**: Installed for all users with `Add python.exe to PATH` checked.
-2. **PostgreSQL 15+**: Installed and running as a Windows Service (`postgresql-x64-XX`).
-3. **Node.js is NOT required**: All frontend libraries (Bootstrap 5, Chart.js) are committed in `frontend/static/vendor/`.
+The current workstation has already been provisioned. On a new installation, a PostgreSQL administrator creates a new role and database. Choose a new strong password and put the same value in the ignored backend environment file:
 
----
-
-## 1. Directory Placement
-
-Clone or copy the `records-system` repository to the target server, for instance:
-`C:\records-system\`
-
-Ensure appropriate file system permissions are granted to the local service account or administrative user.
-
----
-
-## 2. Python Virtual Environment Setup
-
-Open PowerShell as Administrator:
-```powershell
-cd C:\records-system\backend
-python -m venv venv
-.\venv\Scripts\pip.exe install -r requirements.txt
+```sql
+CREATE ROLE pqarm_imis_app LOGIN PASSWORD 'REPLACE_WITH_A_NEW_STRONG_PASSWORD'
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+CREATE DATABASE pqarm_imis_db OWNER pqarm_imis_app;
 ```
 
----
+Do not alter or drop an existing database or an existing application's account. Database identity is checked in [Django settings](backend/records_system/settings.py).
 
-## 3. Database & Environment Configuration
+Configure the example environment with the dedicated database name/account, database host and database port. Use a unique Django secret and `DEBUG=False` for production. Allow only the intended application hostnames. Session and CSRF cookie names are already unique to PQARM.
 
-1. Create a dedicated database in PostgreSQL:
-   ```powershell
-   psql -U postgres -h 127.0.0.1 -c "CREATE DATABASE records_db;"
-   ```
-2. Create `C:\records-system\backend\.env`:
-   ```ini
-   SECRET_KEY=a-long-cryptographically-secure-random-string
-   DEBUG=False
-   ALLOWED_HOSTS=localhost,127.0.0.1,192.168.1.50
-   DB_NAME=records_db
-   DB_USER=postgres
-   DB_PASSWORD=SecurePassword123
-   DB_HOST=127.0.0.1
-   DB_PORT=5432
-   ```
-   *(Replace `192.168.1.50` with the static LAN IP of the office server).*
+## Install and prepare
 
----
-
-## 4. Database Migrations & Static Files
-
-Run the database migrations and collect static assets:
 ```powershell
-cd C:\records-system\backend
+cd C:\project\IMIS-PQARM\backend
+python -m venv venv
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
 .\venv\Scripts\python.exe manage.py migrate
 .\venv\Scripts\python.exe manage.py collectstatic --noinput
+.\venv\Scripts\python.exe manage.py createsuperuser
+.\venv\Scripts\python.exe manage.py check
 ```
 
-WhiteNoise will compress and manifest all static files into `backend/staticfiles/`.
+The superuser is created interactively as a PQARM Director. Accounts, passwords and files copied from the existing IMIS installation are preserved; no existing account is reset during upgrades.
 
----
+## Account email
 
-## 5. Running the Application via Waitress
+Configure the outgoing mailbox in the ignored backend environment file using the keys in [the example environment](backend/.env.example). These settings apply only to IMIS:
 
-Waitress is a production-grade pure-Python WSGI server designed for Windows.
+```dotenv
+EMAIL_HOST=your-office-smtp-host
+EMAIL_PORT=587
+EMAIL_HOST_USER=imis@your-institution.example
+EMAIL_HOST_PASSWORD=your-mailbox-app-password-or-smtp-credential
+EMAIL_USE_TLS=True
+EMAIL_USE_SSL=False
+DEFAULT_FROM_EMAIL=imis@your-institution.example
+IMIS_PUBLIC_URL=http://127.0.0.1:8081
+```
 
-### Manual Launch:
+Use the SMTP host, port and authentication method approved for the institution's mailbox. Set `DEFAULT_FROM_EMAIL` to its bare email address. For implicit TLS, use the provider's SSL port with `EMAIL_USE_SSL=True` and `EMAIL_USE_TLS=False`. An approved unauthenticated SMTP relay may leave both mailbox username and password blank. Keep real secrets out of committed files, screenshots and chat.
+
+For staff on another workstation, change `IMIS_PUBLIC_URL` to this IMIS server's reachable office hostname/IP on port 8081; a recipient's own `127.0.0.1` address will not reach this server. Restart only the IMIS Django/Waitress process after editing the environment file. This does not change PostgreSQL or another application's server.
+
+The Director creates an account without password fields. A random 20-character temporary password goes directly to the recipient's required office email, with no copy to the Director. The user must choose a different personal password on first sign-in; temporary credentials expire after 24 hours. The Director can send a fresh credential email from **User management → Email reset**. Add an email address to an existing user's profile before using this action.
+
+SMTP is deliberately the runtime email backend. Console, file-based and dummy backends cannot be used for credential delivery. If email is not configured, the form explains why account creation is unavailable. If the SMTP connection fails or rejects delivery, no new account is committed and an existing password reset is rolled back. SMTP acceptance means the mail server accepted the message; inbox delivery still depends on the mailbox provider. A missing message can be replaced with another **Email reset** after checking the recipient address and spam folder.
+
+Existing accounts retain their current passwords until a successful emailed reset. The first Director can still be bootstrapped interactively with `createsuperuser`; ordinary account creation through the website, including Django admin, uses direct email delivery.
+
+## Start Waitress
+
 ```powershell
-cd C:\records-system\backend
-.\venv\Scripts\waitress-serve.exe --listen=0.0.0.0:8080 records_system.wsgi:application
+.\venv\Scripts\python.exe scripts\run_production.py
 ```
 
-### Automated Windows Startup (Using Batch Script):
-Use `backend\scripts\start_server.bat` in Windows Task Scheduler (Trigger: At startup, Action: Run with highest privileges).
+[The startup batch file](backend/scripts/start_server.bat) runs the same command. The default URL is http://127.0.0.1:8081/. The runner fixes the port to 8081 and starts the approved-revision effectivity check inside this application's process.
 
----
+For an approved office LAN deployment, set `HOST` to the intended server interface for this application only, add that hostname/IP to its allowed hosts, and arrange the institution's TLS/reverse proxy and firewall configuration. The local development setup does not change shared web-server services or firewall rules.
 
-## 6. Firewall Configuration
+A Windows startup task, if needed, must have a distinct PQARM name, point only to this batch file and use this backend directory as its working directory. Do not modify another system's startup task.
 
-Allow inbound TCP traffic on port 8000 from the local subnet:
+## Back up
+
 ```powershell
-New-NetFirewallRule -DisplayName "Records Management System (Port 8000)" -Direction Inbound -LocalPort 8000 -Protocol TCP -Action Allow
+.\venv\Scripts\python.exe manage.py backup_imis
 ```
 
-Other office computers on the local network can now open:
-`http://<SERVER-LAN-IP>:8000/`
+Backups are custom-format `.dump` files under `.runtime/backups/` in this project. The web backup action and batch script call the same guarded service. They use the configured host, database port, name and restricted account. The password is passed to the child process environment, never on the command line.
 
-## 7. Backup Management
+The pre-enhancement snapshot is retained separately in this directory and is not offered for deletion in the web backup list. Back up `backend/media/` as well: a database dump contains attachment references, not the uploaded file contents. Store approved recovery copies on the institution's designated backup storage.
 
-The system includes automated backup functionality that the Head of Office can trigger manually, and a scheduled daily backup via Windows Task Scheduler.
+## Restore
 
-### Prerequisites
-- The `.env` file must contain `BACKUP_DIR=C:\records-system\backups_data` (or a custom path).
-- The `pg_dump` command must be available in the system PATH (Part of PostgreSQL installation).
-- The PostgreSQL service must be running.
+Restore is an administrator operation, not a web action. Inspect the selected archive with PostgreSQL 18 `pg_restore --list` first. Test recovery into a separately provisioned PQARM recovery database before replacing production data.
 
-### Manual Backup (via Web Interface)
-1. Log in as the Head of Office.
-2. Navigate to `http://<SERVER-LAN-IP>:8080/backup-now/`.
-3. Click the **"Run Backup Now"** button.
-4. The system will execute `pg_dump` and save a date-stamped file (e.g., `records_db_20240115_143000.sql`) to the backup directory.
-5. A success message will confirm the backup was created, or an error message will explain any issues.
+For a planned production recovery, stop only this application's server, verify that the target is `pqarm_imis_db`, and use PostgreSQL 18 `pg_restore` with explicit host, port, username and database options. Restore the matching private media snapshot, check migration state and verify login, retrieval, revisions and reports before restarting. Never run a restore command against another system's database.
 
-### Scheduled Daily Backup (Windows Task Scheduler)
-1. Open **Task Scheduler** and click **Create Basic Task**.
-2. Name it **"Daily Records Backup"**.
-3. Trigger: **Daily**, repeat every 1 day, start the task **tomorrow**.
-4. Action: **Start a program**.
-   - Program/script: `cmd.exe`
-   - Add arguments: `/c C:\records-system\backend\scripts\backup_db.bat`
-   - Start in (optional): `C:\records-system\backend\scripts\`
-5. Click **Finish**.
+## Upgrade validation
 
-### Manual Backup via Batch Script
-Run the following script directly (or schedule it):
+Run the tests in an isolated in-memory database:
+
+```powershell
+.\venv\Scripts\python.exe manage.py test --settings=records_system.test_settings --noinput
+.\venv\Scripts\python.exe manage.py makemigrations --check --dry-run
+.\venv\Scripts\python.exe manage.py check
 ```
-C:\records-system\backend\scripts\backup_db.bat
-```
-This script reads `BACKUP_DIR` from `backend\.env` and creates a date-stamped SQL dump using `pg_dump`. It also deletes backup files older than 30 days.
 
-### Restoring from a Backup
-Restoring a backup is not done through the web interface. To restore:
-
-1. Stop the application server.
-2. Use PostgreSQL's `psql` command to restore the dump into a database:
-   ```powershell
-   psql -U postgres -h 127.0.0.1 -d records_db -f "C:\records-system\backups_data\records_db_20240115_143000.sql"
-   ```
-3. Alternatively, use pgAdmin or the `pg_restore` command:
-   ```powershell
-   pg_restore -U postgres -h 127.0.0.1 -d records_db "C:\records-system\backups_data\records_db_20240115_143000.sql"
-   ```
-4. Restart the application server.
-
-### Backup Cleanup
-- The `backup_db.bat` script automatically deletes backup files older than 30 days.
-- The web interface backup list shows the age (in hours) of each backup, marked with color-coded badges:
-  - **Green**: 0-72 hours old
-  - **Yellow**: 72-168 hours old
-  - **Red**: Older than 168 hours (7 days)
-
-### Test Checklist (from another PC on the same WiFi)
-1. Open a browser on another PC on the same local network.
-2. Go to `http://<SERVER-LAN-IP>:8000/`.
-3. The login page should load successfully.
-4. Log in with the Head of Office credentials.
-5. Go to the backup management page (`/backup-now/`).
-6. Click **Run Backup Now** and verify the success message.
-7. Check the backup list page (`/backup/list/`) and verify the new backup appears with correct date, size, and age.
-8. Verify the server logs show the backup was completed.
+Test Director, Secretary and ISO workflows with anonymized records. Validate official authority assignments, numbering, classification and report templates with PQARM. PAASCU/evidence modules and MFA enrollment remain subsequent work; do not treat this local development phase as institutional production acceptance.
