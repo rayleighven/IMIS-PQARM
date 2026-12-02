@@ -49,11 +49,11 @@ Use the SMTP host, port and authentication method approved for the institution's
 
 For staff on another workstation, change `IMIS_PUBLIC_URL` to this IMIS server's reachable office hostname/IP on port 8081; a recipient's own `127.0.0.1` address will not reach this server. Restart only the IMIS Django/Waitress process after editing the environment file. This does not change PostgreSQL or another application's server.
 
-The Director creates an account without password fields. A random 20-character temporary password goes directly to the recipient's required office email, with no copy to the Director. The user must choose a different personal password on first sign-in; temporary credentials expire after 24 hours. The Director can send a fresh credential email from **User management → Email reset**. Add an email address to an existing user's profile before using this action.
+The Director can choose **Create account & email user** to send a random temporary password directly to the recipient's office email. **Create account & get setup link** is available without SMTP. Share the link privately so the recipient can set their first password. Open the workspace from an address the recipient can reach before generating the link. Both credentials expire after 24 hours.
 
-SMTP is deliberately the runtime email backend. Console, file-based and dummy backends cannot be used for credential delivery. If email is not configured, the form explains why account creation is unavailable. If the SMTP connection fails or rejects delivery, no new account is committed and an existing password reset is rolled back. SMTP acceptance means the mail server accepted the message; inbox delivery still depends on the mailbox provider. A missing message can be replaced with another **Email reset** after checking the recipient address and spam folder.
+From **User management**, use **New setup link** to replace a link for an account awaiting its first password. Use **Email reset** to send a replacement temporary password. Failed SMTP delivery rolls back the email action. A valid SMTP response confirms that the server accepted the message. The recipient's mailbox provider handles inbox delivery.
 
-Existing accounts retain their current passwords until a successful emailed reset. The first Director can still be bootstrapped interactively with `createsuperuser`; ordinary account creation through the website, including Django admin, uses direct email delivery.
+Create the first Director interactively with `createsuperuser`. Django admin uses direct email delivery for account creation. Setup links are issued from the workspace.
 
 ## Start Waitress
 

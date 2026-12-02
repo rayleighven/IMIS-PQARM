@@ -27,9 +27,11 @@
           👁️ Preview &amp; Print Uploaded Document
         </button>
       {% endif %}
-      <a href="{% url 'documents:document_edit' document.pk %}" class="btn btn-primary btn-sm px-3 fw-semibold">
-        ✏️ Edit Document
-      </a>
+      {% if not user.is_paascu %}
+        <a href="{% url 'documents:document_edit' document.pk %}" class="btn btn-primary btn-sm px-3 fw-semibold">
+          ✏️ Edit Document
+        </a>
+      {% endif %}
       {% if user.is_head %}
         <a href="{% url 'documents:document_delete' document.pk %}" class="btn btn-outline-danger btn-sm">
           🗑️ Move to Deleted
@@ -45,17 +47,6 @@
         <strong>Attention: Action Overdue!</strong>
         <div>The deadline ({{ document.due_date|date:"Y-m-d" }}) for this document has elapsed and its status is currently "{{ document.get_status_display }}".</div>
       </div>
-    </div>
-  {% endif %}
-
-  {% if not document.is_approved %}
-    <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2" role="status">
-      <span><strong>Awaiting Head approval.</strong> This record is not yet in the active register.</span>
-      {% if user.is_head %}
-        <form method="post" action="{% url 'documents:document_approve' document.pk %}">
-          {% csrf_token %}<button type="submit" class="btn btn-success btn-sm">Approve and register</button>
-        </form>
-      {% endif %}
     </div>
   {% endif %}
 

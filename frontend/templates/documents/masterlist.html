@@ -7,9 +7,7 @@
 </div>
 <div class="button-row">
 <a class="btn btn-outline-secondary" href="{% url 'workspace:reports' %}?dataset=documents">Export masterlist</a>
-{% if not user.is_paascu %}
 <a class="btn btn-primary" href="{% url 'documents:document_create' %}">Register document</a>
-{% endif %}
 </div>
 </div>
 <div class="pq-panel">

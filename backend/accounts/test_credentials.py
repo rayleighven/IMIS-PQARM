@@ -3,6 +3,7 @@ from datetime import timedelta
 from email import message_from_bytes
 from smtplib import SMTPException
 from unittest.mock import ANY, patch
+from urllib.parse import urlsplit
 
 from django.contrib.auth import password_validation
 from django.core import mail
@@ -95,10 +96,59 @@ class CredentialFlowTests(TestCase):
         self.assertEqual(len(mail.outbox), 0)
 
     @override_settings(EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend', EMAIL_HOST='')
-    def test_missing_smtp_configuration_blocks_creation_without_saving(self):
+    def test_unavailable_email_action_offers_setup_link_without_saving(self):
         response = self.client.post(self.create_url, self.payload)
         self.assertContains(response, 'Account email is not configured')
+        self.assertContains(response, 'Create account &amp; get setup link')
         self.assertFalse(User.objects.filter(username='newsecretary').exists())
+
+    @override_settings(EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend', EMAIL_HOST='')
+    def test_head_can_create_an_account_without_smtp_using_a_one_time_setup_link(self):
+        response = self.client.post(self.create_url, dict(self.payload, delivery='setup_link'))
+        self.assertContains(response, 'One-time setup link')
+        self.assertIn('no-store', response['Cache-Control'])
+        link = urlsplit(response.context['setup_url']).path
+        user = User.objects.get(username=self.payload['username'])
+        self.assertTrue(user.needs_password_setup)
+        self.assertFalse(user.has_usable_password())
+        self.assertFalse(ActivityLog.objects.filter(details__contains=link).exists())
+
+        recipient = Client()
+        response = recipient.get(link, follow=True)
+        self.assertContains(response, 'Save password')
+        confirm_path = response.redirect_chain[-1][0]
+        self.assertTrue(confirm_path.endswith('/set-password/'))
+        new_password = 'RecipientOwnPassword42!'
+        response = recipient.post(confirm_path, {
+            'new_password1': new_password, 'new_password2': new_password,
+        })
+        self.assertRedirects(response, reverse('accounts:login'))
+        user.refresh_from_db()
+        self.assertFalse(user.must_change_password)
+        self.assertIsNone(user.temporary_password_expires_at)
+        self.assertTrue(user.check_password(new_password))
+        response = recipient.post(reverse('accounts:login'), {'username': user.username, 'password': new_password})
+        self.assertRedirects(response, reverse('home'), fetch_redirect_response=False)
+        self.assertEqual(recipient.session['_auth_user_id'], str(user.pk))
+        self.assertContains(Client().get(link), 'invalid, expired, or already used')
+
+    def test_expired_setup_link_can_be_replaced_only_for_pending_accounts(self):
+        response = self.client.post(self.create_url, dict(self.payload, delivery='setup_link'))
+        link = urlsplit(response.context['setup_url']).path
+        user = User.objects.get(username=self.payload['username'])
+        User.objects.filter(pk=user.pk).update(temporary_password_expires_at=timezone.now())
+        self.assertContains(Client().get(link), 'invalid, expired, or already used')
+
+        reset_url = reverse('accounts:user_reset_password', args=[user.pk])
+        response = self.client.post(reset_url, {'delivery': 'setup_link'})
+        replacement = urlsplit(response.context['setup_url']).path
+        self.assertNotEqual(link, replacement)
+        self.assertContains(Client().get(link), 'invalid, expired, or already used')
+        self.assertContains(Client().get(replacement, follow=True), 'Save password')
+        response = self.client.post(self.reset_url, {'delivery': 'setup_link'})
+        self.assertContains(response, 'awaiting their first password')
+        self.staff.refresh_from_db()
+        self.assertTrue(self.staff.check_password('OriginalStaff42!'))
 
     def test_password_logging_backends_are_rejected(self):
         for backend in ('console', 'filebased', 'dummy'):

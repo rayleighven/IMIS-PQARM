@@ -33,8 +33,6 @@ def work_items(user, notifications=False):
     for action in CorrectiveAction.objects.visible_to(user).filter(owner=user).exclude(status='verified')[:30]:
         add('Corrective action', action.plan[:120], reverse('internalaudit:action_detail', args=[action.pk]), action.due_date, action.get_status_display())
     if user.is_director:
-        for document in Document.objects.active().filter(is_approved=False, versions__isnull=True)[:20]:
-            add('Document review', document.title, reverse('documents:document_detail', args=[document.pk]), status='Decision needed')
         for record in ChangeRequest.objects.filter(status__in=['received', 'review']).select_related('office')[:20]:
             add('Change request', record.title, reverse('documents:request_detail', args=[record.pk]), record.due_date,
                 'Assignment needed' if record.status == 'received' else 'Decision needed')

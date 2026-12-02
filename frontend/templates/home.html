@@ -11,12 +11,11 @@
         Office overview
       </h1>
       <p class="text-muted small mb-0">
-        Approved office documents are counted.
+        Registered office documents are counted.
       </p>
     </div>
     <div class="page-header-actions">
       {% if user.is_head %}
-        {% if pending_document_count %}<a href="{% url 'documents:document_list' %}?approval=pending" class="btn btn-warning btn-sm px-3">Documents awaiting approval <span class="badge bg-dark ms-1">{{ pending_document_count }}</span></a>{% endif %}
         {% if pending_announcement_count %}<a href="{% url 'announcements:announcement_list' %}" class="btn btn-warning btn-sm px-3">Announcements awaiting approval <span class="badge bg-dark ms-1">{{ pending_announcement_count }}</span></a>{% endif %}
       {% endif %}
       <a href="{% url 'documents:document_create' %}" class="btn btn-primary btn-sm px-3">Add Document</a>

@@ -14,10 +14,7 @@ class DocumentQuerySet(models.QuerySet):
     """Custom queryset providing role-based visibility and soft-deletion filters."""
 
     def visible_for_user(self, user):
-        """
-        Approved documents are visible to every signed-in role. A non-Head
-        author can also see their own submission while it awaits approval.
-        """
+        """Return records available to the user's role, authorship or assignment."""
         if not user or not user.is_authenticated:
             return self.none()
         if getattr(user, 'is_head', False):
@@ -160,7 +157,8 @@ class Document(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
-    # Existing records remain approved; new non-Head submissions wait for review.
+    # Registration makes documents visible within their access scope. These
+    # fields also retain recorded approvals from controlled revisions and older records.
     is_approved = models.BooleanField(default=True, db_index=True)
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

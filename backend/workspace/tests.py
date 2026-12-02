@@ -93,7 +93,7 @@ class PQARMWorkflowTests(TestCase):
 
     def test_paascu_cannot_create_first_phase_records_by_direct_url(self):
         self.sign_in(self.paascu)
-        for name in ('activities:create', 'documents:request_create', 'internalaudit:finding_create', 'offices:create', 'documents:document_create'):
+        for name in ('activities:create', 'documents:request_create', 'internalaudit:finding_create', 'offices:create'):
             self.assertEqual(self.client.get(reverse(name)).status_code, 403)
 
     def test_restricted_documents_are_hidden_in_search_and_exports(self):
@@ -293,17 +293,29 @@ class PQARMWorkflowTests(TestCase):
         self.assertTrue(admin.is_director)
         self.assertTrue(admin.is_superuser)
 
-    def test_secretary_registration_enters_director_review_queue(self):
-        self.sign_in(self.secretary)
-        response = self.client.post(reverse('documents:document_create'), {'title': 'Incoming controlled procedure',
-            'doc_type': 'memo', 'office': self.office.pk, 'date_received_sent': self.today,
-            'attachment': SimpleUploadedFile('procedure.pdf', b'%PDF-1.4\nProcedure')})
-        self.assertEqual(response.status_code, 302)
-        document = Document.objects.get(title='Incoming controlled procedure')
-        self.assertFalse(document.is_approved)
-        self.assertEqual(document.versions.get().status, 'review')
+    def test_all_office_roles_register_files_immediately_with_the_selected_scope(self):
+        for user in (self.director, self.secretary, self.iso, self.paascu):
+            with self.subTest(role=user.role):
+                self.sign_in(user)
+                title = f'Procedure from {user.role}'
+                response = self.client.post(reverse('documents:document_create'), {
+                    'title': title, 'doc_type': 'memo', 'office': self.office.pk,
+                    'date_received_sent': self.today, 'access_scope': 'office',
+                    'attachment': SimpleUploadedFile('procedure.pdf', b'%PDF-1.4\nProcedure'),
+                })
+                self.assertEqual(response.status_code, 302)
+                document = Document.objects.get(title=title)
+                self.assertTrue(document.is_approved)
+                self.assertEqual(document.current_version.status, 'effective')
+                self.assertEqual(document.current_version.effective_on, self.today)
+                self.assertIsNone(document.current_version.approved_by_id)
+                self.sign_in(self.paascu if user != self.paascu else self.iso)
+                download = self.client.get(reverse('documents:document_attachment_download', args=[document.current_version.attachment_id]))
+                self.assertEqual(download.status_code, 200)
+                download.close()
         self.sign_in(self.director)
-        self.assertContains(self.client.get(reverse('workspace:my_work')), 'Incoming controlled procedure')
+        response = self.client.get(reverse('workspace:my_work'))
+        self.assertNotContains(response, 'Procedure from secretary')
 
     def test_controlled_documents_cannot_be_disposed_through_legacy_route(self):
         from compliance.models import RetentionPolicy

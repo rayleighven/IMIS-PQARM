@@ -1,18 +1,26 @@
 from django.contrib import messages
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.contrib.auth.views import LoginView, LogoutView, PasswordChangeView
+from django.contrib.auth.views import (
+    INTERNAL_RESET_SESSION_TOKEN, LoginView, LogoutView, PasswordChangeView, PasswordResetConfirmView,
+)
 from django.db import transaction
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_variables
 from django.views import View
 from django.views.generic import CreateView, FormView, ListView, TemplateView, UpdateView
 
 from auditlog.models import ActivityLog
 from auditlog.services import log_action
 
-from .credentials import CredentialDeliveryError, credential_email_issue, issue_account_credentials
+from .credentials import (
+    CredentialDeliveryError, account_setup_token, credential_email_issue,
+    issue_account_credentials, issue_account_setup,
+)
 from .forms import (
     AccountAuthenticationForm, AccountPasswordChangeForm,
     UserCreateForm, UserPasswordResetForm, UserRoleEditForm,
@@ -116,6 +124,44 @@ class UserPasswordChangeView(LoginRequiredMixin, PasswordChangeView):
         return response
 
 
+class UserPasswordSetupView(PasswordResetConfirmView):
+    """Allow the recipient of a setup link to set their first password."""
+    template_name = 'accounts/password_setup.html'
+    token_generator = account_setup_token
+    success_url = reverse_lazy('accounts:login')
+
+    @transaction.atomic
+    @sensitive_variables('session_token')
+    def form_valid(self, form):
+        current_user = User.objects.select_for_update().filter(pk=self.user.pk).first()
+        session_token = self.request.session.get(INTERNAL_RESET_SESSION_TOKEN)
+        if not self.token_generator.check_token(current_user, session_token):
+            self.validlink = False
+            return self.render_to_response(self.get_context_data())
+
+        form.user = current_user
+        current_user.must_change_password = False
+        current_user.temporary_password_expires_at = None
+        response = super().form_valid(form)
+        log_action(self.request, ActivityLog.ACTION_PASSWORD_CHANGE, current_user,
+                   'Personal password set using a one-time setup link.')
+        messages.success(self.request, f"Password saved. Sign in as '{current_user.username}'.")
+        return response
+
+
+@never_cache
+@sensitive_variables()
+def render_account_setup(request, user):
+    user, setup_url = issue_account_setup(user, request)
+    response = render(request, 'accounts/user_setup_link.html', {
+        'target_user': user,
+        'setup_url': setup_url,
+        'setup_hours': settings.IMIS_TEMPORARY_PASSWORD_HOURS,
+    })
+    response['Referrer-Policy'] = 'no-referrer'
+    return response
+
+
 # --- Head of Office User Management Views ---
 
 
@@ -134,7 +180,7 @@ class UserListView(LoginRequiredMixin, RoleRequiredMixin, ListView):
 
 
 class UserCreateView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
-    """Register a user and email a system-generated password directly to them."""
+    """Register a user with an emailed temporary password or a setup link."""
     model = User
     form_class = UserCreateForm
     template_name = 'accounts/user_create.html'
@@ -144,11 +190,15 @@ class UserCreateView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['email_setup_issue'] = credential_email_issue()
+        context['setup_hours'] = settings.IMIS_TEMPORARY_PASSWORD_HOURS
         return context
 
     def form_valid(self, form):
+        user = form.save(commit=False)
+        if self.request.POST.get('delivery') == 'setup_link':
+            return render_account_setup(self.request, user)
         try:
-            self.object = issue_account_credentials(form.save(commit=False), self.request)
+            self.object = issue_account_credentials(user, self.request)
         except CredentialDeliveryError as exc:
             form.add_error(None, f'{exc} The account was not created.')
             return self.form_invalid(form)
@@ -211,7 +261,7 @@ class UserToggleActiveView(LoginRequiredMixin, RoleRequiredMixin, View):
 
 
 class UserResetPasswordView(LoginRequiredMixin, RoleRequiredMixin, FormView):
-    """Email a fresh temporary password without exposing it to the Director."""
+    """Email a fresh password or replace the link for an account awaiting setup."""
     form_class = UserPasswordResetForm
     template_name = 'accounts/user_reset_password.html'
     success_url = reverse_lazy('accounts:user_list')
@@ -231,10 +281,14 @@ class UserResetPasswordView(LoginRequiredMixin, RoleRequiredMixin, FormView):
         return context
 
     def form_valid(self, form):
+        target = self.get_target_user()
+        use_setup_link = self.request.POST.get('delivery') == 'setup_link'
         try:
-            self.target_user = issue_account_credentials(self.get_target_user(), self.request)
+            if use_setup_link:
+                return render_account_setup(self.request, target)
+            self.target_user = issue_account_credentials(target, self.request)
         except CredentialDeliveryError as exc:
-            form.add_error(None, f'{exc} The existing password was not changed.')
+            form.add_error(None, str(exc) if use_setup_link else f'{exc} The existing password was not changed.')
             return self.form_invalid(form)
         messages.success(self.request, f"IMIS emailed a new temporary password directly to '{self.target_user.username}'.")
         return super().form_valid(form)

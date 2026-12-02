@@ -10,14 +10,11 @@
       <div class="page-kicker">Records</div>
       <h1 class="h4 fw-bold mb-1">Office Document Records</h1>
       <p class="text-muted small mb-0">
-        Approved incoming and outgoing office document records.
+        Registered incoming and outgoing office documents.
       </p>
     </div>
     <div class="page-header-actions">
       {% if user.is_head %}
-        {% if pending_approval_count %}
-          <a href="?approval=pending" class="btn btn-warning btn-sm">Awaiting approval <span class="badge bg-dark ms-1">{{ pending_approval_count }}</span></a>
-        {% endif %}
         <a href="{% url 'documents:document_deleted_list' %}" class="btn btn-outline-danger btn-sm position-relative">
           Deleted Records
           {% if deleted_count %}
@@ -167,7 +164,6 @@
                 {% endif %}
               </td>
               <td>
-                {% if not doc.is_approved %}<span class="badge bg-warning text-dark">Awaiting Head approval</span><br>{% endif %}
                 {% if doc.status == 'Completed' %}
                   <span class="badge bg-success">Completed</span>
                 {% elif doc.status == 'Processing' %}
@@ -190,13 +186,10 @@
                   <a href="{% url 'documents:document_detail' doc.pk %}" class="btn btn-outline-secondary" title="View Details">
                     View
                   </a>
-                  <a href="{% url 'documents:document_edit' doc.pk %}" class="btn btn-outline-secondary" title="Edit Record">
-                    Edit
-                  </a>
-                  {% if user.is_head and not doc.is_approved %}
-                    <form method="post" action="{% url 'documents:document_approve' doc.pk %}" class="d-inline">
-                      {% csrf_token %}<button type="submit" class="btn btn-success" aria-label="Approve {{ doc.reference_number }}">Approve</button>
-                    </form>
+                  {% if not user.is_paascu %}
+                    <a href="{% url 'documents:document_edit' doc.pk %}" class="btn btn-outline-secondary" title="Edit Record">
+                      Edit
+                    </a>
                   {% endif %}
                   {% if user.is_head %}
                     <a href="{% url 'documents:document_delete' doc.pk %}" class="btn btn-outline-danger" title="Soft Delete">

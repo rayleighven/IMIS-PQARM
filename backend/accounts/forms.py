@@ -24,7 +24,7 @@ class UserCreateForm(forms.ModelForm):
     email = forms.EmailField(
         label='Office email',
         widget=forms.EmailInput(attrs={'class': 'form-control', 'autocomplete': 'email'}),
-        help_text='IMIS emails the username and temporary password directly to this address.',
+        help_text='Use the account owner’s office email address.',
     )
 
     class Meta:
@@ -53,8 +53,7 @@ class UserCreateForm(forms.ModelForm):
 
     def save(self, commit=True):
         user = super().save(commit=False)
-        # A form save by itself never creates an account with a chosen password.
-        # The credential-delivery service replaces this only when email succeeds.
+        # The credential-delivery service will issue a temporary password or setup link.
         user.set_unusable_password()
         if commit:
             user.save()

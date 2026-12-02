@@ -187,10 +187,8 @@ def build_dashboard_context(user, range_key):
     direction_labels, incoming_values, outgoing_values = _direction_chart(accessible, today)
 
     is_manager = user.is_head or user.is_secretary
-    pending_document_count = 0
     pending_announcement_count = 0
     if user.is_head:
-        pending_document_count = Document.objects.active().filter(is_approved=False).count()
         pending_announcement_count = Announcement.objects.filter(is_approved=False).count()
     reminders = get_reminders_for(user)
     latest_announcements = list(
@@ -255,7 +253,6 @@ def build_dashboard_context(user, range_key):
         'latest_announcements': latest_announcements,
         'recent_documents': recent_documents,
         'is_manager': is_manager,
-        'pending_document_count': pending_document_count,
         'pending_announcement_count': pending_announcement_count,
         'workload': workload,
         'workload_max': workload_max,

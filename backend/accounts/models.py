@@ -55,6 +55,10 @@ class User(AbstractUser):
             or self.temporary_password_expires_at <= timezone.now()
         )
 
+    @property
+    def needs_password_setup(self):
+        return self.must_change_password and not self.has_usable_password()
+
     def __str__(self):
         full_name = self.get_full_name()
         if full_name:

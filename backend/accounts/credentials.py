@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.contrib.auth import get_user_model, password_validation
+from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core.exceptions import ValidationError
 from django.core.mail import EmailMessage
 from django.core.validators import validate_email
@@ -13,6 +14,8 @@ from django.db import transaction
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from django.views.decorators.debug import sensitive_variables
 
 from auditlog.models import ActivityLog
@@ -21,6 +24,48 @@ from auditlog.services import log_action
 
 class CredentialDeliveryError(Exception):
     """Contains only a safe message for the Director, never an SMTP response."""
+
+
+class AccountSetupTokenGenerator(PasswordResetTokenGenerator):
+    key_salt = 'accounts.credentials.AccountSetupTokenGenerator'
+
+    def check_token(self, user, token):
+        return bool(
+            user and user.is_active and user.needs_password_setup
+            and not user.temporary_password_is_expired
+            and super().check_token(user, token)
+        )
+
+
+account_setup_token = AccountSetupTokenGenerator()
+
+
+@transaction.atomic
+@sensitive_variables()
+def issue_account_setup(user, request):
+    creating = user.pk is None
+    if not creating:
+        user = get_user_model().objects.select_for_update().get(pk=user.pk)
+        if not user.is_active or not user.needs_password_setup:
+            raise CredentialDeliveryError('Setup links are available for active accounts awaiting their first password.')
+
+    # A fresh unusable password hash invalidates any previously issued link.
+    user.set_unusable_password()
+    user.must_change_password = True
+    user.temporary_password_expires_at = timezone.now() + timedelta(hours=settings.IMIS_TEMPORARY_PASSWORD_HOURS)
+    user.save()
+    log_action(
+        request,
+        ActivityLog.ACTION_USER_CREATE if creating else ActivityLog.ACTION_PASSWORD_RESET,
+        user,
+        f'Account created with role {user.get_role_display()}; setup link issued.'
+        if creating else 'Replacement account setup link issued.',
+    )
+    path = reverse('accounts:password_setup', kwargs={
+        'uidb64': urlsafe_base64_encode(force_bytes(user.pk)),
+        'token': account_setup_token.make_token(user),
+    })
+    return user, request.build_absolute_uri(path)
 
 
 def credential_email_issue():

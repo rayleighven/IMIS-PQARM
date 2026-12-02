@@ -32,11 +32,7 @@ logger = logging.getLogger(__name__)
 
 
 class DocumentVisibilityMixin:
-    """
-    Restricts Document querysets according to user role:
-    - All roles see approved documents; authors see their own pending submissions.
-    - Deleted documents are strictly excluded.
-    """
+    """Limit active records to the user's document access scope."""
 
     def get_queryset(self):
         return Document.objects.visible_for_user(self.request.user).filter(is_deleted=False)
@@ -53,9 +49,6 @@ class DocumentListView(LoginRequiredMixin, DocumentVisibilityMixin, ListView):
 
     def get_queryset(self):
         qs = super().get_queryset()
-
-        if self.request.user.is_head and self.request.GET.get('approval') == 'pending':
-            qs = qs.filter(is_approved=False)
 
         # Search parameter (q matches reference_number, title, or party)
         q = self.request.GET.get('q', '').strip()
@@ -139,7 +132,6 @@ class DocumentListView(LoginRequiredMixin, DocumentVisibilityMixin, ListView):
         context['is_head'] = self.request.user.is_head
         if self.request.user.is_head:
             context['deleted_count'] = Document.objects.filter(is_deleted=True).count()
-            context['pending_approval_count'] = Document.objects.active().filter(is_approved=False).count()
 
         return context
 
@@ -174,15 +166,12 @@ def save_document_attachment(request, document, upload):
     )
     attachment.save()
     if not document.versions.exists():
-        released = request.user.is_director
-        version = DocumentVersion.objects.create(document=document, attachment=attachment,
-            revision='00', change_summary='Initial registered document.', created_by=request.user,
-            status='effective' if released else 'review', approved_by=request.user if released else None,
-            approved_on=timezone.localdate() if released else None,
-            effective_on=timezone.localdate() if released else None)
-        if released:
-            document.current_version = version
-            document.save(update_fields=['current_version'])
+        document.current_version = DocumentVersion.objects.create(
+            document=document, attachment=attachment, revision='00',
+            change_summary='Initial registered document.', created_by=request.user,
+            status='effective', effective_on=timezone.localdate(),
+        )
+        document.save(update_fields=['current_version'])
     DocumentHistory.objects.create(
         document=document, action=DocumentHistory.ACTION_ATTACHMENT_ADDED,
         new_value=attachment.original_name, changed_by=request.user,
@@ -194,7 +183,7 @@ def save_document_attachment(request, document, upload):
 
 
 class DocumentCreateView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
-    allowed_roles = [User.ROLE_HEAD, User.ROLE_SECRETARY, User.ROLE_ISO]
+    allowed_roles = [User.ROLE_HEAD, User.ROLE_SECRETARY, User.ROLE_ISO, User.ROLE_PAASCU]
 
     """
     Creates a new document record.
@@ -212,12 +201,8 @@ class DocumentCreateView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
     def form_valid(self, form):
         with transaction.atomic():
             form.instance.created_by = self.request.user
-            form.instance.is_approved = self.request.user.is_head
             if form.instance.status == Document.STATUS_ARCHIVED:
                 form.instance.archived_at = timezone.now()
-            if self.request.user.is_head:
-                form.instance.approved_by = self.request.user
-                form.instance.approved_at = timezone.now()
             # Use the year from the received/sent date (or current year)
             target_year = form.instance.date_received_sent.year if form.instance.date_received_sent else timezone.localdate().year
             form.instance.reference_number = Document.generate_reference_number(target_year)
@@ -226,28 +211,17 @@ class DocumentCreateView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
                 document=self.object, action=DocumentHistory.ACTION_CREATED,
                 new_value=self.object.reference_number, changed_by=self.request.user,
             )
-            creation_detail = (
-                f'Submitted document {self.object.reference_number} for Head approval.'
-                if not self.object.is_approved
-                else f'Registered document {self.object.reference_number}.'
-            )
             log_action(
                 self.request, ActivityLog.ACTION_DOCUMENT_CREATE, self.object,
-                creation_detail,
+                f'Registered document {self.object.reference_number}.',
             )
 
             upload = form.cleaned_data.get('attachment')
             if upload:
                 save_document_attachment(self.request, self.object, upload)
 
-        if self.object.is_approved:
-            messages.success(self.request, f"Document '{self.object.reference_number}' created successfully.")
-        else:
-            messages.success(
-                self.request,
-                f"Document '{self.object.reference_number}' was submitted and is awaiting Head approval.",
-            )
-        if form.cleaned_data.get('attachment'):
+        messages.success(self.request, f"Document '{self.object.reference_number}' registered.")
+        if upload:
             messages.success(self.request, 'Attachment uploaded.')
         return response
 
@@ -260,27 +234,6 @@ class DocumentCreateView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
         context['button_label'] = "Save Document"
         context['is_head'] = self.request.user.is_head
         return context
-
-
-class DocumentApproveView(LoginRequiredMixin, RoleRequiredMixin, View):
-    """Only the Head can approve newly registered documents."""
-    allowed_roles = [User.ROLE_HEAD]
-
-    def post(self, request, pk, *args, **kwargs):
-        document = get_object_or_404(Document.objects.active(), pk=pk, is_approved=False)
-        if document.versions.exists():
-            messages.info(request, 'Review the controlled revision and record its approval and effectivity dates.')
-            return redirect('documents:versions', pk=pk)
-        document.is_approved = True
-        document.approved_by = request.user
-        document.approved_at = timezone.now()
-        document.save(update_fields=['is_approved', 'approved_by', 'approved_at', 'updated_at'])
-        log_action(
-            request, ActivityLog.ACTION_DOCUMENT_APPROVE, document,
-            f"Approved document {document.reference_number}.",
-        )
-        messages.success(request, f"Document '{document.reference_number}' approved and added to the register.")
-        return redirect('documents:document_detail', pk=document.pk)
 
 
 class DocumentUpdateView(LoginRequiredMixin, RoleRequiredMixin, DocumentVisibilityMixin, UpdateView):

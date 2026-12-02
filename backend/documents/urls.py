@@ -15,7 +15,6 @@ urlpatterns = [
     path('versions/<int:pk>/decision/', control_views.VersionDecision.as_view(), name='version_decision'),
     path('', views.DocumentListView.as_view(), name='document_list'),
     path('create/', views.DocumentCreateView.as_view(), name='document_create'),
-    path('<int:pk>/approve/', views.DocumentApproveView.as_view(), name='document_approve'),
     path('deleted/', views.DeletedDocumentListView.as_view(), name='document_deleted_list'),
     path('<int:pk>/', views.DocumentDetailView.as_view(), name='document_detail'),
     path('<int:pk>/edit/', views.DocumentUpdateView.as_view(), name='document_edit'),

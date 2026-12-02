@@ -4,21 +4,22 @@ A local Django management system for PQARM at Holy Name University. This project
 
 ## Implemented first phase
 
-- Director: office overview, review queue, document approvals, personnel administration, reports and audit oversight.
+- Director: office overview, controlled revision reviews, personnel administration, reports and audit oversight.
 - Secretary: office directory, document registration, masterlist, change-request intake and assigned administrative activities.
 - ISO Staff: controlled-document revisions, assigned change requests, internal audits, findings, root-cause analysis and corrective actions.
 - Shared: role-specific sidebar, authorized search, My Work, deadline/review notifications, private document previews, Excel/PDF exports and activity history.
-- PAASCU accounts have basic authorized repository access. Accreditation, THE/WURI evidence tracking and PAASCU action plans are scheduled for a later module. The dashboard does not invent evidence progress before that module exists.
+- All office roles can register documents and upload the initial file. Registered files are immediately available within the chosen access scope. Controlled revisions follow the recorded review and effectivity workflow.
+- PAASCU accounts have authorized repository access. Accreditation, THE/WURI evidence tracking and PAASCU action plans are scheduled for a later module. The dashboard does not invent evidence progress before that module exists.
 
 Existing administrator accounts retain their passwords and are mapped to the Director role. Existing generic staff accounts become ISO Staff. Newly created Django superusers receive the Director role.
 
 ### Account creation and password delivery
 
-The Director enters the user's name, unique office email, username and role in **Administration → User management → Register New User**. IMIS generates a random temporary password and emails the username, password, expiry and sign-in link directly to that user. The Director never enters or sees the password. The recipient must replace it with a different personal password before accessing the workspace, then acknowledge the privacy policy.
+The Director enters the user's name, unique office email, username and role in **Administration → User management → Register New User**. With **Create account & email user**, IMIS emails a random temporary password. With **Create account & get setup link**, the Director privately shares a one-time link so the user can choose a password even without an outgoing mailbox. The user sets a personal password and acknowledges the privacy policy before accessing the workspace.
 
-Temporary passwords expire after 24 hours. **Email reset** generates and sends a fresh password to the address in the user's profile, invalidating the previous password and existing sessions. The same policy applies to Django admin account routes. Personal passwords are hashed in the database and are never emailed.
+Setup links and temporary passwords expire after 24 hours. **New setup link** replaces the link for a user awaiting their first password. **Email reset** sends a fresh temporary password to the address in the user's profile, invalidating the previous password and existing sessions after successful delivery. Personal passwords are stored as hashes.
 
-Configure this project's outgoing SMTP mailbox first; see [email setup](DEPLOYMENT.md#account-email). Missing settings or rejected email delivery prevent account creation. A failed email reset leaves the user's existing password and sessions intact. Temporary passwords are never printed, stored in a file-based email outbox or shown in the activity log. Automated tests use an isolated in-memory email outbox.
+Emailed credentials use this project's outgoing SMTP mailbox. If sending fails, the submitted email action is rolled back and the Director can create the account with a setup link. See [email setup](DEPLOYMENT.md#account-email).
 
 ## Local startup (PowerShell)
 

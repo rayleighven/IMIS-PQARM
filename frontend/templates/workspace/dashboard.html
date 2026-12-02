@@ -10,8 +10,8 @@
 <div class="button-row">
 {% if not user.is_paascu %}
 <a class="btn btn-outline-secondary" href="{% url 'activities:create' %}">Plan an activity</a>
-<a class="btn btn-primary" href="{% url 'documents:document_create' %}">Register document</a>
 {% endif %}
+<a class="btn btn-primary" href="{% url 'documents:document_create' %}">Register document</a>
 </div>
 </div>
 <div class="reporting-toolbar">

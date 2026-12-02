@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+
+{% block title %}Account setup link · PQARM IMIS{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-3">
+  <div class="col-12 col-md-8 col-lg-6">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white border-bottom py-3">
+        <h1 class="h5 fw-bold mb-0">Account setup link</h1>
+      </div>
+      <div class="card-body p-4">
+        <p>Share this link privately with <strong>{{ target_user.get_full_name|default:target_user.username }}</strong> (@{{ target_user.username }}). Anyone with the link can set the first password. It expires in {{ setup_hours }} hours.</p>
+        <label for="setup-link" class="form-label fw-semibold">One-time setup link</label>
+        <input id="setup-link" class="form-control mb-3" type="url" value="{{ setup_url }}" readonly>
+        <a href="{% url 'accounts:user_list' %}" class="btn btn-primary btn-sm">Back to user management</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
