@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PQARM logo target compiler</title>
+<body><h1>Compile the original PQARM logo target</h1><p>Development tool. This extracts recognition features from the original image without changing it. Serve this folder over localhost with the vendored MindAR modules available. Compilation needs WebGL and may take several minutes.</p><button id="compile" type="button">Compile original logo</button><progress id="progress" max="100" value="0"></progress><p id="status" role="status">Ready.</p><a id="download" hidden>Download pqarm-original.mind</a>
+<script type="module">
+import {Compiler} from '../vendor/mindar/mindar-image.prod.js';
+document.getElementById('compile').onclick = async () => {
+  const button = document.getElementById('compile'), status = document.getElementById('status');
+  button.disabled = true;
+  try {
+    const image = new Image(); image.src = '../images/pqarm-original.png'; await image.decode();
+    const compiler = new Compiler();
+    status.textContent = 'Extracting image features...';
+    await compiler.compileImageTargets([image], value => { document.getElementById('progress').value = value; });
+    const bytes = compiler.exportData();
+    const download = document.getElementById('download');
+    download.href = URL.createObjectURL(new Blob([bytes])); download.download = 'pqarm-original.mind'; download.hidden = false;
+    status.textContent = `Compiled ${bytes.byteLength} bytes. Save in frontend/static/targets/pqarm-original.mind.`;
+    // The local QA helper accepts the binary directly; deployed servers do not.
+    if (new URLSearchParams(location.search).has('qa')) {
+      const response = await fetch('/_compiled-target', {method: 'POST', body: bytes});
+      if (!response.ok) throw new Error('Could not save the local QA target.');
+      status.textContent = await response.text();
+    }
+  } catch (error) { status.textContent = 'Compilation failed: ' + error.message; button.disabled = false; }
+};
+</script></body></html>

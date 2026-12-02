@@ -1,0 +1,4 @@
+{% load static %}<li class="org-node"><article class="personnel-card">
+<img class="personnel-photo" src="{% if node.photo_url %}{{ node.photo_url }}{% else %}{% static 'images/person-avatar.svg' %}{% endif %}" alt="{% if node.photo_url %}{{ node.full_name }}{% else %}Default profile avatar{% endif %}" width="112" height="112" loading="lazy" style="object-position: {{ node.photo_position_x }}% {{ node.photo_position_y }}%" onerror="this.onerror=null;this.src='{% static 'images/person-avatar.svg' %}'">
+<h3>{{ node.full_name }}</h3><p class="personnel-designation">{{ node.designation }}</p>{% if node.short_description %}<p class="personnel-description">{{ node.short_description }}</p>{% endif %}</article>
+{% if node.children %}<ul>{% for child in node.children %}{% include 'officeprofile/tree_node.html' with node=child only %}{% endfor %}</ul>{% endif %}</li>

@@ -23,6 +23,8 @@
   const canvas = document.getElementById('activity-chart');
   if (data && canvas && window.Chart) {
     const chart = JSON.parse(data.textContent);
-    if (chart.values.length) new Chart(canvas, {type: 'bar', data: {labels: chart.labels, datasets: [{data: chart.values, backgroundColor: '#4c8160', borderRadius: 4, maxBarThickness: 32}]}, options: {responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}}, scales: {y: {beginAtZero: true, ticks: {precision: 0}, grid: {color: '#eef2eb'}, border: {display: false}}, x: {grid: {display: false}, border: {display: false}, ticks: {font: {size: 10}, color: '#869580'}}}}});
+    const secretary = document.body.classList.contains('secretary-workspace');
+    const axisLabels = secretary ? {color: '#50654f', font: {size: 12, family: 'Segoe UI, system-ui, sans-serif'}} : {};
+    if (chart.values.length) new Chart(canvas, {type: 'bar', data: {labels: chart.labels, datasets: [{data: chart.values, backgroundColor: '#4c8160', borderRadius: 4, maxBarThickness: 32}]}, options: {responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}}, scales: {y: {beginAtZero: true, ticks: {precision: 0, ...axisLabels}, grid: {color: '#eef2eb'}, border: {display: false}}, x: {grid: {display: false}, border: {display: false}, ticks: secretary ? axisLabels : {font: {size: 10}, color: '#869580'}}}}});
   }
 })();

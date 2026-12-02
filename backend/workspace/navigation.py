@@ -31,6 +31,7 @@ def sidebar_context(request):
     if user.is_director or user.is_secretary:
         support.append(('Office directory', 'offices:list', 'building'))
     section('RESOURCES', support)
+    section('OFFICE PROFILE', [('Manage Office Profile', 'officeprofile:manage', 'building')])
     if user.is_director:
         section('ADMINISTRATION', [('User management', 'accounts:user_list', 'users'),
                                     ('System activity log', 'auditlog:activity_log_list', 'history'),

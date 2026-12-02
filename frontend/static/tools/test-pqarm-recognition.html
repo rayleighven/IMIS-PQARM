@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>PQARM recognition verification</title><body><h1>Original logo recognition verification</h1><p>Tests the compiled target with synthetic views and negative controls. Real phone, printed-logo, glare and lighting checks are still required.</p><button id="run">Run image recognition checks</button><pre id="results" role="status">Ready.</pre><canvas id="frame" width="640" height="480"></canvas>
+<script type="module">
+import {Controller} from '../vendor/mindar/mindar-image.prod.js';
+document.getElementById('run').onclick = async () => {
+  const result = document.getElementById('results'), button = document.getElementById('run');
+  button.disabled = true;
+  let controller;
+  try {
+    const image = new Image(); image.src = '../images/pqarm-original.png'; await image.decode();
+    const other = new Image(); other.src = '../images/HNULOGO.png'; await other.decode();
+    const canvas = document.getElementById('frame'), context = canvas.getContext('2d');
+    controller = new Controller({inputWidth: 640, inputHeight: 480, debugMode: true});
+    const response = await fetch('../targets/pqarm-original.mind');
+    const target = controller.addImageTargetsFromBuffer(await response.arrayBuffer());
+    const checks = [
+      {name: 'Original full institutional logo', angle: 0, brightness: 1, skew: 0, image, expected: true},
+      {name: 'Logo rotated 18 degrees', angle: 18, brightness: 1, skew: 0, image, expected: true},
+      {name: 'Logo at 65 percent brightness', angle: 0, brightness: .65, skew: 0, image, expected: true},
+      {name: 'Logo with affine angle and shear', angle: -12, brightness: .8, skew: .18, image, expected: true},
+      {name: 'Different HNU seal negative control', angle: 0, brightness: 1, skew: 0, image: other, expected: false},
+      {name: 'Blank frame negative control', angle: 0, brightness: 1, skew: 0, image: null, expected: false},
+    ];
+    const results = [];
+    result.textContent = `Loaded ${target.dimensions.length} original-logo target.\n`;
+    for (const check of checks) {
+      context.resetTransform(); context.filter = 'none'; context.fillStyle = '#e9e9e9'; context.fillRect(0, 0, 640, 480);
+      if (check.image) {
+        context.save(); context.translate(320, 240); context.rotate(check.angle * Math.PI / 180);
+        context.transform(1, 0, check.skew, 1, 0, 0); context.filter = `brightness(${check.brightness})`;
+        context.drawImage(check.image, -180, -180, 360, 360); context.restore();
+      }
+      const {featurePoints} = await controller.detect(canvas);
+      const {modelViewTransform} = await controller.match(featurePoints, 0);
+      const detected = Boolean(modelViewTransform), passed = detected === check.expected;
+      results.push({name: check.name, passed, detected, featurePoints: featurePoints.length});
+      result.textContent += `${passed ? 'PASS' : 'FAIL'}: ${check.name}; ${featurePoints.length} features.\n`;
+    }
+    result.dataset.results = JSON.stringify(results);
+    result.dataset.complete = 'true';
+  } catch (error) { result.textContent += '\nERROR: ' + error.stack; }
+  finally { controller?.dispose(); controller?.worker?.terminate(); button.disabled = false; }
+};
+</script></body></html>

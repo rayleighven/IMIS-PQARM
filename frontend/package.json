@@ -4,7 +4,8 @@
   "private": true,
   "description": "Frontend static assets for Office Document Records Management System",
   "scripts": {
-    "vendor": "node scripts/vendor.js"
+    "vendor": "node scripts/vendor.js",
+    "test:smart-logo": "node --test tests/office-logo-scanner.test.mjs"
   },
   "dependencies": {
     "bootstrap": "^5.3.3",

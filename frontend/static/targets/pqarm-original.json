@@ -1,0 +1,8 @@
+{
+  "recognition_engine": "MindAR 1.2.5",
+  "source": "images/pqarm-original.png",
+  "source_sha256": "18e10c961710b34936ee7ba14552277bd23e81437f9653e003d76ea43ca95bc6",
+  "target_sha256": "af2d58c0005e5ca62608e54edf433480dbf5a7fccbd96a7f11cd2cc6cf3b2375",
+  "source_preserved": true,
+  "target_count": 1
+}

@@ -2,6 +2,8 @@
 
 A local Django management system for PQARM at Holy Name University. This project uses **port 8081 only** and its own PostgreSQL database. Other projects, services and databases are outside this checkout's scope.
 
+The **PQARM Smart Logo and Digital Office Profile** adds public `/pqarm` and `/pqarm/scan` pages, an approved dynamic organizational hierarchy, personnel photographs and a role-controlled **Manage Office Profile** module. See [installation, migrations, file inventory and testing instructions](SMART_LOGO.md).
+
 ## Implemented first phase
 
 - Director: office overview, controlled revision reviews, personnel administration, reports and audit oversight.

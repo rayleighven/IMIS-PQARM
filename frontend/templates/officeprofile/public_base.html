@@ -1,0 +1,27 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#073D32">
+  <title>{% block title %}PQARM Office · Holy Name University{% endblock %}</title>
+  <link rel="icon" href="{% static 'images/pqarm-original.png' %}">
+  <link rel="stylesheet" href="{% static 'css/office-profile.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="office-public">
+<a class="office-skip" href="#main-content">Skip to main content</a>
+<header class="office-header">
+  <a class="university-brand" href="{% url 'officeprofile:public' %}">
+    <img src="{% static 'images/HNULOGO.png' %}" alt="Holy Name University seal" width="52" height="52">
+    <span><strong>Holy Name University</strong><small>Planning, Quality Assurance, and Risk Management</small></span>
+  </a>
+  <nav aria-label="Office profile"><a href="{% url 'officeprofile:public' %}#about">About</a><a href="{% url 'officeprofile:public' %}#organization">Our people</a></nav>
+</header>
+{% if is_preview %}<aside class="preview-notice" role="status">Draft preview · Only Director-published content appears on the public page. <a href="{% url 'officeprofile:manage' %}">Return to management</a></aside>{% endif %}
+<main id="main-content">{% block content %}{% endblock %}</main>
+<footer class="office-footer"><span>PQARM Office · Holy Name University</span><span>&copy; {% now 'Y' %} Holy Name University. All rights reserved.</span></footer>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

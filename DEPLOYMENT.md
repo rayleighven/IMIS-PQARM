@@ -1,5 +1,7 @@
 # PQARM IMIS deployment on Windows
 
+The public office profile, logo scanner, photograph publication workflow and Vercel-specific hosting considerations are documented in [SMART_LOGO.md](SMART_LOGO.md).
+
 This application uses **Django, PostgreSQL and Waitress on port 8081**. Keep deployment inside this project's directory. Do not reuse another system's database, credentials, server port or scheduled tasks.
 
 ## Dedicated database (fresh installations only)

@@ -56,7 +56,13 @@ class ActivityLog(models.Model):
     ACTION_CHOICES += [(key, label) for key, label in [
         ('office_updated', 'Office directory updated'), ('activity_updated', 'Activity updated'),
         ('request_updated', 'Document request updated'), ('version_updated', 'Document version updated'),
-        ('audit_updated', 'Internal audit updated')]]
+        ('audit_updated', 'Internal audit updated'),
+        ('office_profile_updated', 'Office profile draft updated'),
+        ('office_profile_published', 'Office profile published'),
+        ('office_personnel_created', 'Office personnel created'),
+        ('office_personnel_edited', 'Office personnel edited'),
+        ('office_personnel_archived', 'Office personnel archived'),
+        ('office_personnel_restored', 'Office personnel restored')]]
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,

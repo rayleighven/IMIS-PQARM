@@ -4,6 +4,11 @@ from django.shortcuts import redirect
 from django.urls import reverse, NoReverseMatch
 
 
+def is_public_office_route(request):
+    # All administrative and draft-image endpoints live under /work/.
+    return request.path_info == '/pqarm' or request.path_info.startswith('/pqarm/')
+
+
 class TemporaryPasswordMiddleware:
     """Require a personal password before any protected view, including admin."""
 
@@ -11,7 +16,7 @@ class TemporaryPasswordMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if request.user.is_authenticated and request.user.must_change_password:
+        if request.user.is_authenticated and request.user.must_change_password and not is_public_office_route(request):
             if request.user.temporary_password_is_expired:
                 logout(request)
                 messages.error(request, 'Your temporary password has expired. Ask the PQARM Director to email a new one.')
@@ -35,7 +40,7 @@ class PrivacyPolicyMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if request.user.is_authenticated and request.user.privacy_accepted_at is None:
+        if request.user.is_authenticated and request.user.privacy_accepted_at is None and not is_public_office_route(request):
             # Exclude static assets and media files from redirection
             path = request.path_info
             if path.startswith('/static/') or path.startswith('/media/'):
@@ -116,12 +121,26 @@ class SecurityHeadersMiddleware:
         )
         response.setdefault('Content-Security-Policy', csp)
 
+        if path == '/pqarm/scan':
+            # MindAR uses same-origin ES modules, local WebGL and blob workers.
+            # Its TensorFlow CPU fallback generates kernels; restrict that
+            # capability to the scanner instead of weakening the workspace CSP.
+            response['Content-Security-Policy'] = (
+                "default-src 'self'; script-src 'self' 'unsafe-eval'; "
+                "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+                "media-src 'self' blob:; worker-src 'self' blob:; "
+                "connect-src 'self' blob:; font-src 'self'; object-src 'none'; "
+                "base-uri 'self'; form-action 'self'; frame-ancestors 'self';"
+            )
+
         # ── Referrer-Policy ──────────────────────────────────────────────────
         response.setdefault('Referrer-Policy', 'same-origin')
 
         # ── Permissions-Policy ───────────────────────────────────────────────
         response.setdefault(
             'Permissions-Policy',
+            'geolocation=(), camera=(self), microphone=(), payment=(), usb=()'
+            if path == '/pqarm/scan' else
             'geolocation=(), camera=(), microphone=(), payment=(), usb=()',
         )
 

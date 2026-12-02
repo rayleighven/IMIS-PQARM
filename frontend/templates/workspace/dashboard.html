@@ -1,6 +1,9 @@
 {% extends 'base.html' %}{% load static %}
 {% block title %}Overview · PQARM IMIS{% endblock %}
 {% block content %}
+{% if user.is_secretary %}
+{% include 'workspace/secretary_dashboard.html' %}
+{% else %}
 <div class="page-heading">
 <div>
 <div class="page-eyebrow">{{ user.get_role_display|upper }} WORKSPACE</div>
@@ -200,5 +203,6 @@
 </div>
 {% endfor %}
 </section>
+{% endif %}
 {% endif %}
 {% endblock %}

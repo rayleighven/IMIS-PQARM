@@ -1,0 +1,12 @@
+{% extends 'officeprofile/public_base.html' %}{% load static %}
+{% block title %}{{ office.office_name }} · Holy Name University{% endblock %}
+{% block content %}
+<section class="office-hero">
+  <div class="office-hero-copy"><p class="office-eyebrow">HOLY NAME UNIVERSITY</p><h1>{{ office.office_name }}</h1><p class="office-subtitle">Planning with purpose. Advancing quality. Building institutional resilience.</p><a class="office-button" href="#organization">Meet our office</a></div>
+  <div class="office-seal"><img src="{% if office.logo_url %}{{ office.logo_url }}{% else %}{% static 'images/pqarm-original.png' %}{% endif %}" alt="PQARM institutional logo" width="320" height="320"></div>
+</section>
+<section class="office-about office-section" id="about" aria-labelledby="about-heading"><div><p class="office-eyebrow">OUR OFFICE</p><h2 id="about-heading">About PQARM</h2></div><div class="office-description">{{ office.office_description|linebreaks }}</div></section>
+<section class="office-section office-organization" id="organization" aria-labelledby="organization-heading"><div class="office-section-heading"><p class="office-eyebrow">THE PEOPLE BEHIND OUR PURPOSE</p><h2 id="organization-heading">Organizational Structure</h2></div>
+{% if office.tree %}<div class="org-scroll" tabindex="0" aria-label="Organizational hierarchy"><ul class="org-tree">{% for node in office.tree %}{% include 'officeprofile/tree_node.html' with node=node only %}{% endfor %}</ul></div>{% else %}<p class="office-empty">Our organizational structure will be available here once published.</p>{% endif %}
+</section>
+{% endblock %}

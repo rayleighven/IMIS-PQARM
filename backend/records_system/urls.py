@@ -9,6 +9,7 @@ from workspace.views import Dashboard
 from accounts import views as account_views
 
 urlpatterns = [
+    path('', include('officeprofile.urls', namespace='officeprofile')),
     path('admin/', admin.site.urls),
     path('', Dashboard.as_view(), name='home'),
     path('work/', include('workspace.urls', namespace='workspace')),

@@ -79,9 +79,10 @@ a { color: inherit; }
 .auth-system strong { font-size: clamp(1.5rem, 1.25rem + .6vw, 1.9375rem); font-weight: 700; line-height: 1.2; letter-spacing: -.03em; }
 .auth-system > span > span { font-size: clamp(.875rem, .8125rem + .1vw, .9375rem); line-height: 1.3; color: #e1eee8; }
 
-.auth-intro { grid-column: 1; grid-row: 2; align-self: center; justify-self: center; min-width: 0; width: 100%; max-width: 36rem; text-align: center; }
-.auth-intro h1 { margin: 0; font-size: clamp(2rem, 1.5rem + 1.5vw, 3.5rem); line-height: 1.08; font-weight: 750; letter-spacing: -.035em; text-wrap: balance; overflow-wrap: break-word; }
-.auth-intro h1 > span { color: #6df462; }
+.auth-intro { grid-column: 1; grid-row: 2; align-self: center; justify-self: center; min-width: 0; width: 100%; max-width: 40rem; text-align: center; }
+.auth-intro h1 { margin: 0; font-size: clamp(2rem, 1rem + 2.1vw, 3.5rem); line-height: 1.15; font-weight: 750; letter-spacing: -.035em; text-wrap: balance; overflow-wrap: break-word; }
+.auth-intro h1 > .auth-headline-line { display: block; }
+.auth-intro h1 > .auth-headline-accent { color: #6df462; }
 .auth-intro > p { max-width: 34rem; margin: clamp(1rem, 2vw, 1.5rem) auto 0; font-size: clamp(1rem, .875rem + .25vw, 1.25rem); line-height: 1.45; color: #f0f7f4; text-wrap: pretty; }
 
 .auth-card {
@@ -200,7 +201,7 @@ a { color: inherit; }
   .auth-branding { justify-content: center; width: 100%; }
   .auth-card { grid-column: 1; grid-row: 2; border-radius: 28px; }
   .auth-intro { grid-column: 1; grid-row: 3; }
-  .auth-intro h1 { font-size: clamp(1.75rem, 1.5rem + 1vw, 2.25rem); line-height: 1.12; }
+  .auth-intro h1 { font-size: clamp(1.875rem, 1.5rem + 1.6vw, 2.5rem); line-height: 1.12; }
   .auth-footer { grid-column: 1; grid-row: 4; justify-content: center; text-align: center; }
   .auth-arc { width: 85%; height: 120%; }
   .auth-waves { height: 120px; }

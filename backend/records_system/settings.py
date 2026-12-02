@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     'offices',
     'activities',
     'internalaudit',
+    'officeprofile.apps.OfficeProfileConfig',
 ]
 
 AUTHENTICATION_BACKENDS = [
@@ -177,6 +178,8 @@ SECURE_BROWSER_XSS_FILTER = True    # Retained for legacy IE; handled via CSP to
 
 # ─── HTTPS / HSTS (enable when TLS is terminated at the server) ──────────────
 SECURE_SSL_REDIRECT = env.bool('SECURE_SSL_REDIRECT', default=False)
+if env.bool('PQARM_TRUST_PROXY_SSL_HEADER', default=False):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 SECURE_HSTS_SECONDS = env.int('SECURE_HSTS_SECONDS', default=0)
 SECURE_HSTS_INCLUDE_SUBDOMAINS = env.bool('SECURE_HSTS_INCLUDE_SUBDOMAINS', default=False)
 SECURE_HSTS_PRELOAD = env.bool('SECURE_HSTS_PRELOAD', default=False)
